@@ -1,0 +1,3990 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Twitchコメントビューワー</title>
+<style>
+  :root{
+    --bg:#f4f2f7;
+    --panel:#ffffff;
+    --panel-2:#eceaf1;
+    --line:#ddd8e6;
+    --text:#17141f;
+    --muted:#6b6577;
+    --accent:#9146ff;
+    --accent-ink:#ffffff;
+    --accent-soft:#efe7ff;
+    --ok:#1f9d63;
+    --warn:#d97706;
+    --danger:#e5484d;
+    --row-alt:rgba(20,16,32,.035);
+    --mention-bg:#fff3c4;
+    --mention-line:#e3b505;
+    --notice-bg:#efe7ff;
+    --shadow:0 10px 30px rgba(23,16,45,.12);
+    --chat-font:20px;
+    --stat-size:20px;
+    --first-today-bg:#e3f0ff;
+    --first-today-line:#2f7de1;
+    --first-ever-bg:#ffe9c9;
+    --first-ever-line:#e07b00;
+    --w-time:56px;
+    --w-badge:76px;
+    --w-icon:52px;
+    --w-name:150px;
+    --w-count:58px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e0e10;
+      --panel:#18181b;
+      --panel-2:#1f1f23;
+      --line:#2f2f35;
+      --text:#efeff1;
+      --muted:#adadb8;
+      --accent-soft:#2a1a4d;
+      --row-alt:rgba(255,255,255,.03);
+      --mention-bg:#3a2f10;
+      --notice-bg:#241640;
+      --shadow:0 10px 30px rgba(0,0,0,.45);
+      --first-today-bg:#17365e;
+      --first-ever-bg:#4d3405;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0e0e10; --panel:#18181b; --panel-2:#1f1f23; --line:#2f2f35;
+    --text:#efeff1; --muted:#adadb8; --accent-soft:#2a1a4d;
+    --row-alt:rgba(255,255,255,.03); --mention-bg:#3a2f10; --notice-bg:#241640;
+    --shadow:0 10px 30px rgba(0,0,0,.45);
+    --first-today-bg:#17365e; --first-ever-bg:#4d3405;
+  }
+  :root[data-theme="light"]{
+    --bg:#f4f2f7; --panel:#ffffff; --panel-2:#eceaf1; --line:#ddd8e6;
+    --text:#17141f; --muted:#6b6577; --accent-soft:#efe7ff;
+    --row-alt:rgba(20,16,32,.035); --mention-bg:#fff3c4; --notice-bg:#efe7ff;
+    --shadow:0 10px 30px rgba(23,16,45,.12);
+    --first-today-bg:#e3f0ff; --first-ever-bg:#ffe9c9;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%; width:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text); overflow-x:hidden;
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
+    display:flex; flex-direction:column;
+  }
+  button,[role="button"],select,input:not([type="checkbox"]){min-height:2.25rem}
+  button{cursor:pointer}
+
+  /* ---------- top bar ---------- */
+  header{
+    background:var(--panel); border-bottom:1px solid var(--line);
+    /* right padding reserves the fixed top-right dock shared by the
+       コメントだけ表示 / 元に戻す buttons (see the focus-mode section),
+       so the header content never slides underneath that dock */
+    padding:10px 188px 10px 14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+  }
+  .brand{display:flex; align-items:center; gap:9px; margin-right:2px}
+  .brand svg{flex:none}
+  .brand h1{font-size:17px; margin:0; letter-spacing:.01em; white-space:nowrap}
+  .brand small{display:block; font-size:11px; color:var(--muted); font-weight:400; margin-top:1px}
+  .connect{display:flex; gap:8px; flex:1 1 340px; min-width:0}
+  .channel-wrap{
+    display:flex; align-items:center; flex:1; min-width:0;
+    background:var(--panel-2); border:1.5px solid var(--line); border-radius:9px; padding:0 10px;
+  }
+  .channel-wrap:focus-within{border-color:var(--accent)}
+  .channel-wrap span{color:var(--muted); font-weight:700; margin-right:2px}
+  .channel-wrap input{
+    flex:1; min-width:0; border:0; background:transparent; color:var(--text);
+    font-size:16px; padding:8px 2px; outline:none;
+  }
+  .btn{
+    border:1.5px solid var(--line); background:var(--panel); color:var(--text);
+    border-radius:9px; padding:7px 14px; font-size:14px; font-weight:700;
+    display:inline-flex; align-items:center; gap:6px; justify-content:center;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn-primary{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+  .btn-danger{background:transparent; border-color:var(--danger); color:var(--danger)}
+  .btn[disabled]{opacity:.45; cursor:default; transform:none}
+  .status{display:flex; align-items:center; gap:7px; font-size:13px; color:var(--muted); white-space:nowrap}
+  .dot{width:10px; height:10px; border-radius:50%; background:#9a94a6; flex:none}
+  .dot.on{background:var(--ok); box-shadow:0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent)}
+  .dot.busy{background:var(--warn)}
+  .dot.err{background:var(--danger)}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{
+    background:var(--panel); border-bottom:1px solid var(--line);
+    padding:8px 14px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:13px;
+  }
+  .toolbar label{display:inline-flex; align-items:center; gap:6px; min-height:2.25rem; cursor:pointer; color:var(--text)}
+  .toolbar input[type="checkbox"]{width:18px; height:18px; accent-color:var(--accent)}
+  .toolbar .sep{width:1px; align-self:stretch; background:var(--line)}
+  .toolbar .grow{flex:1}
+  .stat{color:var(--muted); white-space:nowrap; font-size:var(--stat-size)}
+  .stat b{font-size:1.12em}
+  .toolbar select{
+    border:1px solid var(--line); background:var(--panel-2); color:var(--text);
+    border-radius:7px; padding:4px 6px; font-size:13px; font-family:inherit;
+  }
+  .stat b{color:var(--text); font-variant-numeric:tabular-nums}
+  .mini-btn{
+    border:1px solid var(--line); background:var(--panel-2); color:var(--text);
+    border-radius:7px; padding:4px 10px; font-size:12.5px; font-weight:600; min-height:2.25rem;
+  }
+  .mini-btn[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff}
+  input[type="range"]{accent-color:var(--accent); width:110px; min-height:2.25rem}
+  .filterbox{
+    display:flex; align-items:center; gap:6px; background:var(--panel-2);
+    border:1px solid var(--line); border-radius:7px; padding:0 8px;
+  }
+  .filterbox input{border:0; background:transparent; color:var(--text); font-size:13.5px; width:130px; outline:none; padding:5px 0}
+
+  /* ---------- chat ---------- */
+  main{flex:1; display:flex; flex-direction:column; min-height:0; width:100%; min-width:0}
+  /* column header: drag the label to reorder, drag the right edge to resize */
+  #colHeader{
+    display:flex; width:100%; min-width:0; background:var(--panel-2);
+    border-bottom:1px solid var(--line); font-size:12px; font-weight:700; color:var(--muted);
+    user-select:none; -webkit-user-select:none;
+  }
+  .col-head{
+    position:relative; display:flex; align-items:center; gap:4px;
+    padding:6px 10px; overflow:hidden; white-space:nowrap; flex:none; min-width:0;
+  }
+  .col-head[data-col="time"]{width:var(--w-time)}
+  .col-head[data-col="badge"]{width:var(--w-badge)}
+  .col-head[data-col="icon"]{width:var(--w-icon)}
+  .col-head[data-col="name"]{width:var(--w-name)}
+  .col-head[data-col="count"]{width:var(--w-count)}
+  .col-head[data-col="body"]{flex:1 1 auto; width:auto}
+  .col-head .grip{cursor:grab; touch-action:none; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis}
+  .col-head .grip:active{cursor:grabbing}
+  .col-head.drag-over{box-shadow:inset 0 0 0 2px var(--accent)}
+  .col-resize{
+    position:absolute; right:-4px; top:0; bottom:0; width:10px; cursor:col-resize;
+    touch-action:none; z-index:2;
+  }
+  .col-resize::after{content:""; position:absolute; right:4px; top:20%; bottom:20%; width:2px; background:var(--line); border-radius:2px}
+  .col-resize:hover::after{background:var(--accent)}
+  #chatScroll{flex:1; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; background:var(--panel); width:100%; min-width:0}
+  #chat{list-style:none; margin:0; padding:6px 0 14px; width:100%; min-width:0}
+  .msg{
+    display:flex; align-items:flex-start; width:100%; min-width:0;
+    font-size:var(--chat-font); line-height:1.55;
+  }
+  .msg:nth-child(even){background:var(--row-alt)}
+  /* Vertical metrics scale WITH the comment font size (--chat-font):
+     cell padding, the badge box, the avatar and the small top offsets
+     are all proportional to it, so making the text bigger also makes
+     each row taller (and smaller text makes rows narrower) instead of
+     only the glyphs growing inside a fixed-height row. The factors are
+     chosen so 20px text reproduces the old fixed sizes exactly. */
+  .msg .cell{padding:calc(var(--chat-font) * .25) 8px; min-width:0}
+  .msg .cell-time{flex:none; width:var(--w-time); color:var(--muted); font-size:.82em; font-variant-numeric:tabular-nums; white-space:nowrap; padding-top:calc(var(--chat-font) * .35)}
+  .msg .cell-badge{flex:none; width:var(--w-badge); line-height:1; padding-top:calc(var(--chat-font) * .25); display:flex; align-items:flex-start; justify-content:center}
+  .msg .cell-badge:empty{padding-top:calc(var(--chat-font) * .25)}
+  /* badges sit in a grid area, max 4 tiles (2x2), fitted to the size
+     of ONE comment line so the badges never make the row taller than
+     the comment itself. Tile size follows the comment font size
+     (1 tile = font x 1.5, about one line tall):
+       - 0-2 tiles: one row of full-size tiles.
+       - 3-4 tiles: the tiles shrink to (tile - gap) / 2 and sit 2x2
+         inside a square whose side is exactly that same one-line
+         height — top-left, top-right, bottom-left, bottom-right.
+         The box height is therefore IDENTICAL for 0, 1, 2, 3 or 4
+         badges, so a person with 3+ badges no longer pushes the row
+         down and leaves a wasted blank frame under the comment.
+     The box is always rendered (even for people with no badges) at
+     the same place, so the frame size never differs from person to
+     person. No frame or background around the grid. */
+  .badge-box{
+    --tile:calc(var(--chat-font) * 1.5);
+    --bgap:calc(var(--chat-font) * .12);
+    width:calc(var(--tile) * 2 + var(--bgap)); height:var(--tile); flex:none; display:grid;
+    grid-template-columns:var(--tile) var(--tile); grid-template-rows:var(--tile);
+    gap:var(--bgap);
+  }
+  .badge-box.rows-2{
+    --tile-s:calc((var(--tile) - var(--bgap)) / 2);
+    width:var(--tile); height:var(--tile);
+    grid-template-columns:var(--tile-s) var(--tile-s);
+    grid-template-rows:var(--tile-s) var(--tile-s);
+  }
+  .badge-box .badge,.badge-box .first-badge{
+    width:auto; height:auto; min-width:0; min-height:0; border-radius:5px;
+  }
+  .badge-box .badge .b-sym{font-size:calc(var(--chat-font) * .55)}
+  .badge-box .badge .b-sub{font-size:calc(var(--chat-font) * .275)}
+  .badge-box .first-badge .fb-sym{font-size:calc(var(--chat-font) * .6)}
+  .badge-box .first-badge .fb-sub{font-size:calc(var(--chat-font) * .3)}
+  /* small tiles (3-4 badges): shrink the lettering with the tile so
+     symbols / numbers / first-comment marks stay inside their tile
+     instead of overflowing it, and thin the first-badge outline. */
+  .badge-box.rows-2 .badge,.badge-box.rows-2 .first-badge{border-radius:3px}
+  .badge-box.rows-2 .badge .b-sym{font-size:calc(var(--chat-font) * .30)}
+  .badge-box.rows-2 .badge .b-sub{font-size:calc(var(--chat-font) * .15); margin-top:0}
+  .badge-box.rows-2 .first-badge{border-width:1px}
+  .badge-box.rows-2 .first-badge .fb-sym{font-size:calc(var(--chat-font) * .32)}
+  .badge-box.rows-2 .first-badge .fb-sub{font-size:calc(var(--chat-font) * .15); margin-top:0}
+  .badge-box.rows-2 .badge-more{font-size:calc(var(--chat-font) * .32); border-radius:3px}
+  .badge-more{
+    display:flex; align-items:center; justify-content:center;
+    background:var(--accent); color:#fff; font-weight:800; font-size:calc(var(--chat-font) * .6);
+    border-radius:5px; line-height:1; min-width:0; min-height:0;
+  }
+  .msg .cell-icon{flex:none; width:var(--w-icon); display:flex; align-items:flex-start; justify-content:center; padding-top:calc(var(--chat-font) * .2)}
+  .avatar-img{width:calc(var(--chat-font) * 1.8); height:calc(var(--chat-font) * 1.8); border-radius:6px; object-fit:cover; display:block; background:var(--panel-2); border:1px solid var(--line); flex:none}
+  .avatar-fallback{
+    width:calc(var(--chat-font) * 1.8); height:calc(var(--chat-font) * 1.8); border-radius:6px; display:flex; align-items:center; justify-content:center;
+    font-weight:800; color:#fff; font-size:calc(var(--chat-font) * .75); flex:none; line-height:1;
+  }
+  .msg .cell-name{flex:none; width:var(--w-name); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .msg .cell-count{flex:none; width:var(--w-count); text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); font-size:.85em; white-space:nowrap; padding-top:calc(var(--chat-font) * .35)}
+  .msg .cell-count b{color:var(--text)}
+  .msg .cell-body{flex:1 1 auto; word-break:break-word; overflow-wrap:anywhere}
+  .msg .time{color:var(--muted); font-size:.78em; margin-right:7px; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .msg .name{font-weight:800; white-space:nowrap; cursor:pointer}
+  .msg .name:hover{text-decoration:underline}
+  .msg .body{white-space:pre-wrap}
+  /* translation line shown under the original comment */
+  .msg .translation{margin-top:3px; font-size:.88em; line-height:1.5; color:var(--muted)}
+  .msg .translation .tlabel{font-weight:800; color:var(--accent); font-size:.85em; margin-right:5px}
+  body:not(.translate-on) .translation{display:none}
+  .msg .emote{height:1.65em; vertical-align:-0.42em; margin:0 1px}
+  .msg.mention{background:var(--mention-bg); box-shadow:inset 3px 0 0 var(--mention-line)}
+  .msg.self-pick{outline:2px solid var(--accent); outline-offset:-2px}
+  .msg.history{opacity:.82}
+  .msg.history .body{color:var(--muted)}
+  /* first-comment highlights: two clearly different shapes */
+  .msg.first-today{background:var(--first-today-bg); box-shadow:inset 5px 0 0 var(--first-today-line)}
+  .msg.first-ever{background:var(--first-ever-bg); box-shadow:inset 5px 0 0 var(--first-ever-line), inset 0 0 0 1.5px var(--first-ever-line)}
+  .first-badge{
+    display:inline-flex; flex-direction:column; align-items:center; justify-content:center;
+    width:30px; height:30px; flex:none; border-radius:7px; white-space:nowrap; line-height:1;
+    font-weight:800; overflow:hidden;
+  }
+  .first-badge .fb-sym{font-size:14px; line-height:1}
+  .first-badge .fb-sub{font-size:7px; font-weight:800; letter-spacing:.02em; margin-top:2px; line-height:1}
+  .first-badge.today{background:var(--first-today-bg); color:var(--first-today-line); border:1.5px solid var(--first-today-line)}
+  .first-badge.ever{background:var(--first-ever-line); color:#fff; border:1.5px solid var(--first-ever-line)}
+  /* the legend swatches now live in the footer notes (see footer .sw) */
+  .history-sep{
+    display:flex; align-items:center; gap:10px; padding:8px 14px;
+    font-size:12px; font-weight:700; color:var(--muted); letter-spacing:.02em;
+  }
+  .history-sep::before,.history-sep::after{content:""; flex:1; height:1px; background:var(--line)}
+  .badge{
+    display:inline-flex; flex-direction:column; align-items:center; justify-content:center;
+    width:30px; height:30px; flex:none; padding:0; border-radius:7px; color:#fff; overflow:hidden; line-height:1;
+  }
+  .badge .b-sym{font-size:13px; font-weight:900; line-height:1}
+  .badge .b-sub{font-size:6.5px; font-weight:800; letter-spacing:0; margin-top:2px; line-height:1; opacity:.92}
+  .badge img.badge-img{width:100%;height:100%;object-fit:contain;display:block}
+  .badge.has-img{background:transparent}
+  /* ---------- settings overlays (badge / sound / login) ---------- */
+  /* Pressing a settings button no longer expands a strip under the
+     toolbar: the whole viewer is dimmed under a translucent dark layer
+     and the settings appear as a centred panel on top of it. The three
+     panels share this shell — #authBody, #badgeBody and #soundBody are
+     the overlay elements themselves (their ids and hidden toggling are
+     unchanged, so all existing wiring keeps working). */
+  .settings-overlay{
+    position:fixed; inset:0; z-index:80;
+    display:flex; align-items:flex-start; justify-content:center;
+    padding:22px 12px; overflow-y:auto;
+    background:rgba(10,8,18,.58);
+    -webkit-backdrop-filter:blur(3px) brightness(.82);
+    backdrop-filter:blur(3px) brightness(.82);
+  }
+  .settings-overlay[hidden]{display:none !important}
+  .settings-panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    box-shadow:var(--shadow); width:min(640px,100%);
+    max-height:calc(100vh - 44px); max-height:calc(100dvh - 44px);
+    display:flex; flex-direction:column; overflow:hidden; flex:none;
+    margin:auto 0;
+  }
+  .settings-panel.wide{width:min(760px,100%)}
+  .settings-head{
+    display:flex; align-items:center; gap:10px; padding:12px 16px;
+    border-bottom:1px solid var(--line); background:var(--panel-2); flex:none;
+  }
+  .settings-head h2{font-size:16px; margin:0; flex:1; min-width:0; line-height:1.45}
+  .settings-head .settings-sub{display:block; font-size:12px; font-weight:400; color:var(--muted); margin-top:1px}
+  .settings-close{flex:none}
+  .settings-content{padding:12px 16px 18px; overflow-y:auto; min-height:0}
+  .settings-content.auth-content{display:flex; flex-direction:column; gap:10px}
+  @media (max-width:560px){
+    .settings-overlay{padding:12px 8px}
+    .settings-panel{max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); border-radius:13px}
+    .settings-head{padding:10px 12px}
+    .settings-content{padding:10px 12px 14px}
+  }
+  /* ---------- badge settings panel ---------- */
+  .badgebar{background:var(--panel); border-bottom:1px solid var(--line); padding:0 14px}
+  .badge-body{padding:0}
+  .badge-body[hidden]{display:none}
+  .badge-checks{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px}
+  .badge-checks label{display:inline-flex; align-items:center; gap:6px; min-height:2rem; cursor:pointer; color:var(--text)}
+  .badge-checks input[type="checkbox"]{width:17px; height:17px; accent-color:var(--accent)}
+  .badge-actions{display:flex; gap:8px; margin-top:8px; flex-wrap:wrap}
+  .badge-note{font-size:12.5px; color:var(--muted); line-height:1.7; margin:8px 0 0}
+  /* ---------- settings transfer panel ---------- */
+  .transfer-actions{display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 2px}
+  .transfer-msg{font-size:13px; line-height:1.6; margin:8px 0 0; min-height:1.5em}
+  .transfer-msg.ok{color:var(--ok)}
+  .transfer-msg.err{color:var(--danger)}
+  /* ---------- sound settings panel ---------- */
+  .sound-kind{padding:10px 0 12px; border-top:1px solid var(--line)}
+  .sound-kind:first-child{border-top:0; padding-top:2px}
+  .sound-kind-head{display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; font-size:13.5px; font-weight:700}
+  .sound-kind-head label{display:inline-flex; align-items:center; gap:6px; min-height:2.25rem; cursor:pointer}
+  .sound-kind-head input[type="checkbox"]{width:18px; height:18px; accent-color:var(--accent)}
+  .sound-kind-ctl{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; font-size:13px; margin-top:2px}
+  .sound-kind-ctl label{display:inline-flex; align-items:center; gap:6px; min-height:2.25rem}
+  .sound-kind-ctl select{
+    border:1px solid var(--line); background:var(--panel-2); color:var(--text);
+    border-radius:7px; padding:4px 6px; font-size:13px; font-family:inherit; min-height:2.25rem;
+  }
+  .sound-file-name{color:var(--muted); font-size:12.5px; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .sound-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:4px}
+  .b-broadcaster{background:#e91916}.b-moderator{background:#00ad03}.b-vip{background:#e005b9}
+  .b-subscriber{background:#5a3ec8}.b-founder{background:#c22e7c}.b-prime{background:#00a8e8}
+  .b-partner{background:#9146ff}.b-turbo{background:#6441a5}.b-staff{background:#b8860b}
+  .b-bot{background:#5b5b66}
+  .notice{
+    margin:6px 10px; padding:9px 12px; border-radius:9px; background:var(--notice-bg);
+    font-size:calc(var(--chat-font) - 1px); line-height:1.5;
+  }
+  .notice .nlabel{font-weight:800; color:var(--accent); margin-right:6px}
+  .notice.redeem{box-shadow:inset 3px 0 0 var(--warn)}
+  /* a cheer (bits) comment: tinted row plus a bits chip in the body */
+  .msg.bits-cheer{background:color-mix(in srgb, var(--accent) 10%, transparent); box-shadow:inset 3px 0 0 var(--accent)}
+  .bits-chip{
+    display:inline-block; background:var(--accent); color:#fff; font-weight:800;
+    font-size:.72em; line-height:1.35; border-radius:6px; padding:1px 7px; margin-right:7px; vertical-align:2px; white-space:nowrap;
+  }
+  .system{
+    padding:5px 14px; font-size:13px; color:var(--muted); line-height:1.5;
+  }
+  .system.err{color:var(--danger)}
+  #emptyState{padding:38px 22px; text-align:center; color:var(--muted)}
+  #emptyState .big{font-size:16px; color:var(--text); font-weight:700; margin:0 0 8px}
+  #emptyState p{margin:4px 0; font-size:13.5px; line-height:1.7}
+  #emptyState code{background:var(--panel-2); border:1px solid var(--line); border-radius:5px; padding:1px 6px; font-size:12.5px}
+  #jumpBtn{
+    position:sticky; bottom:12px; margin-left:auto; margin-right:12px; display:none;
+    background:var(--accent); color:#fff; border:0; border-radius:999px; padding:9px 16px;
+    font-size:13px; font-weight:700; box-shadow:var(--shadow);
+  }
+  #jumpBtn.show{display:block}
+
+  /* ---------- auth panel ---------- */
+  .authbar{
+    background:var(--panel); border-bottom:1px solid var(--line); padding:0 14px;
+  }
+  .auth-toggle{
+    width:100%; background:none; border:0; color:var(--text);
+    font-family:inherit; cursor:pointer; padding:9px 0; font-size:13.5px; font-weight:700;
+    min-height:2.25rem; display:flex; align-items:center; gap:8px; text-align:left; flex-wrap:wrap;
+  }
+  .auth-toggle .chev{color:var(--muted); font-weight:400; transition:transform .15s}
+  .auth-toggle.open .chev{transform:rotate(90deg)}
+  .auth-body[hidden]{display:none}
+  #authState{font-size:12px; font-weight:600; color:var(--muted)}
+  #authState.ok{color:var(--ok)}
+  /* #authBody itself is the overlay (see .settings-overlay above); the
+     flex column layout lives on its inner .settings-content instead */
+  .auth-body{width:100%}
+  .auth-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px}
+  .auth-grid label{display:flex; flex-direction:column; gap:4px; font-size:12.5px; font-weight:700; color:var(--muted)}
+  .auth-grid input{
+    border:1.5px solid var(--line); background:var(--panel-2); color:var(--text);
+    border-radius:8px; padding:8px 10px; font-size:14px; font-weight:400; outline:none; width:100%;
+  }
+  .auth-grid input:focus{border-color:var(--accent)}
+  .auth-grid .clientid-cell{display:flex; flex-direction:column; gap:4px; font-size:12.5px; font-weight:700; color:var(--muted); min-width:0}
+  .auth-grid .clientid-cell > label{display:block; font-size:12.5px; font-weight:700; color:var(--muted)}
+  .clientid-row{display:flex; gap:6px; align-items:stretch; min-width:0}
+  .clientid-row input{flex:1 1 auto; min-width:0}
+  .clientid-open-btn{flex:0 0 auto; white-space:nowrap; font-size:12.5px; padding:6px 10px}
+  .clientid-hint{font-size:11.5px; font-weight:400; color:var(--muted); line-height:1.5; margin:0}
+  @media (max-width:560px){
+    .clientid-row{flex-wrap:wrap}
+    .clientid-open-btn{flex:1 1 auto}
+  }
+  .auth-actions{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+  .auth-note{font-size:12.5px; color:var(--muted); line-height:1.7; margin:0}
+  .auth-note b{color:var(--text)}
+  #authMsg{font-size:13px; line-height:1.6}
+  #authMsg.err{color:var(--danger)}
+  #authMsg.ok{color:var(--ok)}
+  .auth-feats{font-size:12.5px; color:var(--muted); line-height:1.8; margin:0; padding-left:1.2em}
+  .auth-lead{font-size:14.5px; font-weight:800; color:var(--text); margin:0}
+  .auth-subhead{font-size:13px; font-weight:800; color:var(--text); margin:2px 0 0}
+  .auth-steps{font-size:12.5px; color:var(--muted); line-height:1.8; margin:0; padding-left:1.5em}
+  .auth-details{font-size:12.5px; color:var(--muted); line-height:1.7}
+  .auth-details summary{cursor:pointer; font-weight:700; color:var(--text); min-height:2.25rem; display:flex; align-items:center}
+  .auth-details p{margin:2px 0 0}
+
+  /* ---------- send bar / mod bar ---------- */
+  #sendBar{
+    display:none; gap:8px; padding:9px 14px; background:var(--panel);
+    border-top:1px solid var(--line); align-items:center;
+  }
+  #sendBar.show{display:flex}
+  #sendBar .who{font-size:12.5px; color:var(--muted); white-space:nowrap}
+  #sendBar .who b{color:var(--accent)}
+  #sendInput{
+    flex:1; min-width:0; border:1.5px solid var(--line); background:var(--panel-2); color:var(--text);
+    border-radius:9px; padding:8px 10px; font-size:15px; outline:none;
+  }
+  #sendInput:focus{border-color:var(--accent)}
+  #modBar{
+    display:none; gap:8px; flex-wrap:wrap; align-items:center;
+    padding:8px 14px; background:var(--notice-bg); border-top:1px solid var(--line); font-size:13px;
+  }
+  #modBar.show{display:flex}
+  #modBar .target{font-weight:800}
+  .msg .del-btn{
+    display:none; margin-left:8px; border:1px solid var(--line); background:var(--panel-2);
+    color:var(--danger); border-radius:6px; font-size:11px; font-weight:700; padding:1px 7px;
+    min-height:1.6rem; vertical-align:1px;
+  }
+  body.authed .msg .del-btn{display:inline-block}
+
+  /* ---------- chatters drawer ---------- */
+  #chattersPanel{
+    position:fixed; top:0; right:0; bottom:0; width:min(330px,92vw); z-index:65;
+    background:var(--panel); border-left:1px solid var(--line); box-shadow:var(--shadow);
+    display:none; flex-direction:column;
+  }
+  #chattersPanel.show{display:flex}
+  #chattersPanel .cp-head{
+    display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid var(--line);
+  }
+  #chattersPanel .cp-head h2{font-size:15px; margin:0; flex:1}
+  #chattersList{flex:1; overflow-y:auto; list-style:none; margin:0; padding:6px 0}
+  #chattersList li{padding:5px 14px; font-size:14px; display:flex; align-items:center; gap:8px}
+  #chattersList li .chatter-name{font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
+  #chattersList li .role{font-size:10.5px; font-weight:800; color:var(--accent); border:1px solid var(--accent); border-radius:4px; padding:1px 5px; flex:none}
+  #chattersList li .stay{margin-left:auto; flex:none; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap}
+  #chattersMsg{padding:10px 14px; font-size:13px; color:var(--muted); line-height:1.6}
+  #chattersMsg.err{color:var(--danger)}
+
+  /* All the explanatory notes live in the footer at the very bottom of
+     the page. Normally it is exactly ONE line tall (the rest is clipped);
+     hovering it — or tapping / focusing it — expands it to the full text. */
+  footer{
+    border-top:1px solid var(--line); background:var(--panel);
+    padding:7px 14px; font-size:12px; color:var(--muted); line-height:1.6;
+    display:flex; flex-wrap:wrap; gap:4px 14px; align-content:flex-start;
+    max-height:34px; overflow:hidden; position:relative; outline:none;
+    transition:max-height .3s ease;
+  }
+  footer:hover, footer:focus-within{max-height:70vh; max-height:70dvh; overflow-y:auto}
+  footer::after{
+    content:"… ホバーで全文表示";
+    position:absolute; right:0; top:0; padding:7px 10px 7px 26px;
+    background:linear-gradient(to right, transparent, var(--panel) 45%);
+    font-weight:700; pointer-events:none; white-space:nowrap;
+  }
+  footer:hover::after, footer:focus-within::after{display:none}
+  footer .sw{display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px}
+  footer .sw-today{background:var(--first-today-bg); border:1.5px solid var(--first-today-line)}
+  footer .sw-ever{background:var(--first-ever-bg); border:1.5px solid var(--first-ever-line)}
+
+  /* ---------- user card popup ---------- */
+  #userCard{
+    position:fixed; inset:0; z-index:70; display:none;
+    background:rgba(10,8,18,.45); padding:22px 12px;
+    align-items:flex-start; justify-content:center; overflow-y:auto;
+  }
+  #userCard.show{display:flex}
+  .uc-panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    box-shadow:var(--shadow); width:min(540px,100%); max-height:calc(100vh - 44px);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  .uc-head{
+    display:flex; align-items:center; gap:8px; padding:11px 14px;
+    border-bottom:1px solid var(--line); background:var(--panel-2);
+  }
+  .uc-head .uc-name{
+    font-size:17px; font-weight:800; flex:1; min-width:0;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .uc-meta{padding:10px 14px 4px; font-size:13.5px; line-height:1.9}
+  .uc-meta .k{color:var(--muted); font-weight:700}
+  .uc-actions{display:flex; gap:8px; flex-wrap:wrap; padding:8px 14px 12px}
+  /* per-listener background colour, picked from a palette in the user card */
+  .uc-bg{padding:10px 14px 12px; border-top:1px solid var(--line)}
+  .uc-bg-label{font-size:13px; font-weight:800; color:var(--text)}
+  .uc-bg-note{display:block; font-size:12px; font-weight:400; color:var(--muted); line-height:1.6; margin-top:2px}
+  .uc-swatches{display:flex; flex-wrap:wrap; gap:7px; align-items:center; margin-top:9px}
+  .bg-swatch{
+    width:32px; height:32px; min-height:0; padding:0; flex:none;
+    border-radius:8px; border:2px solid var(--line); cursor:pointer;
+  }
+  .bg-swatch[aria-pressed="true"]{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft), inset 0 0 0 2px var(--panel)}
+  .bg-custom{
+    display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700;
+    border:1.5px solid var(--line); background:var(--panel-2); color:var(--text);
+    border-radius:8px; padding:5px 9px; min-height:2.25rem; cursor:pointer;
+  }
+  .bg-custom input[type="color"]{width:26px; height:26px; min-height:0; padding:0; border:0; background:none; cursor:pointer}
+  .bg-clear{
+    border:1.5px solid var(--line); background:var(--panel); color:var(--text);
+    border-radius:8px; padding:5px 11px; font-size:12.5px; font-weight:700; min-height:2.25rem;
+  }
+  .bg-clear[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff}
+  .uc-list-head{
+    padding:8px 14px; font-size:12.5px; font-weight:800; color:var(--muted);
+    border-top:1px solid var(--line); background:var(--panel-2);
+  }
+  #ucComments{list-style:none; margin:0; padding:4px 0 12px; overflow-y:auto; min-height:0}
+  #ucComments li{padding:4px 14px; font-size:14px; line-height:1.55; display:flex; gap:9px; word-break:break-word}
+  #ucComments li .t{color:var(--muted); font-size:12px; flex:none; font-variant-numeric:tabular-nums; padding-top:2px}
+
+  /* ---------- focus mode: hide everything except the chat + stats ---------- */
+  body.focus-mode header,
+  body.focus-mode .authbar,
+  body.focus-mode .badgebar,
+  body.focus-mode footer{display:none}
+  /* Keep the stats (同接 / 10分アクティブ / コメント数 / 接続時間) visible in focus mode as a slim bar.
+     Its right padding reserves the shared top-right button dock (below),
+     so the stats never slide underneath the 元に戻す button. */
+  body.focus-mode .toolbar{
+    padding:5px 188px 5px 14px;
+    gap:6px 16px;
+    justify-content:flex-end;
+  }
+  body.focus-mode .toolbar > label,
+  body.focus-mode .toolbar > button,
+  body.focus-mode .toolbar > .filterbox{display:none !important}
+  body.focus-mode .toolbar .stat{font-size:var(--stat-size)}
+  body.focus-mode .toolbar .grow{display:none}
+  /* stats-bar position in focus mode (chosen with the 数字バーの位置 setting).
+     Top positions keep the slim bar in flow above the chat. Bottom positions
+     dock the bar in flow BELOW the chat (flex order), so the chat area simply
+     gets shorter and the numbers never overlap the comments. */
+  body.focus-mode.pos-tl .toolbar{justify-content:flex-start}
+  body.focus-mode.pos-tr .toolbar{justify-content:flex-end}
+  body.focus-mode.pos-bl .toolbar,
+  body.focus-mode.pos-br .toolbar{
+    order:5; width:100%; max-width:none;
+    background:var(--panel); border-top:1px solid var(--line); border-bottom:0;
+    padding:6px 14px; gap:6px 16px;
+  }
+  body.focus-mode.pos-bl .toolbar{justify-content:flex-start}
+  body.focus-mode.pos-br .toolbar{justify-content:flex-end}
+  /* コメントだけ表示 and 元に戻す share ONE fixed dock at the top-right:
+     both buttons are position:fixed at the exact same coordinates
+     (top:8px; right:12px) with the exact same box (width:164px), and
+     only one of them is visible at a time — コメントだけ表示 in normal
+     mode, 元に戻す in focus mode. Toggling the mode therefore never
+     moves the button: it stays under the user's cursor / finger.
+     Nothing can slide underneath the dock either:
+       - normal mode: the header reserves it with right padding;
+       - focus mode with the stats bar on top: the toolbar reserves
+         it with right padding, so the button sits in the stats bar's
+         own right end;
+       - focus mode with the stats bar at the bottom: main reserves
+         a 48px strip at the very top, so the button sits in that
+         strip and never overlaps the column header (tabs). */
+  #focusBtn,#focusExitBtn{
+    position:fixed; top:8px; right:12px; left:auto; bottom:auto; z-index:60;
+    width:164px; min-height:2.25rem; padding:7px 10px;
+    display:inline-flex; align-items:center; justify-content:center;
+    background:var(--panel); border:1.5px solid var(--line); border-radius:9px;
+    color:var(--text); font-size:12.5px; font-weight:700; line-height:1.3;
+    box-shadow:var(--shadow); white-space:nowrap;
+  }
+  #focusBtn[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff}
+  #focusExitBtn{display:none}
+  body.focus-mode #focusBtn{display:none !important}
+  body.focus-mode #focusExitBtn{display:inline-flex}
+  body.focus-mode.pos-bl main,
+  body.focus-mode.pos-br main{padding-top:48px}
+
+  /* ---------- subscriber gate (web edition) ---------- */
+  /* Until the gate check passes, the whole viewer behind the gate is
+     hidden and unfocusable; only the gate screen is usable. */
+  body.gate-locked{overflow:hidden}
+  body.gate-locked > :not(#gateScreen){visibility:hidden !important}
+  #gateScreen{
+    position:fixed; inset:0; z-index:200; overflow-y:auto;
+    background:var(--bg); color:var(--text);
+    display:flex; align-items:flex-start; justify-content:center;
+    padding:28px 14px;
+  }
+  #gateScreen[hidden]{display:none !important}
+  /* .btn sets display:inline-flex, which would otherwise override the
+     hidden attribute on the gate's retry button */
+  #gateRetryBtn[hidden]{display:none !important}
+  .gate-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    box-shadow:var(--shadow); width:min(460px,100%); margin:auto 0; flex:none;
+    padding:26px 24px 22px; text-align:center;
+  }
+  .gate-card svg{display:block; margin:0 auto 10px}
+  .gate-card h1{font-size:19px; margin:0 0 12px; line-height:1.5}
+  .gate-msg{font-size:14.5px; line-height:1.8; margin:0 0 16px}
+  .gate-note{font-size:12.5px; color:var(--muted); line-height:1.7; margin:12px 0 0}
+  .gate-err{font-size:13px; line-height:1.6; color:var(--danger); margin:10px 0 0; min-height:0}
+  .gate-err:empty{margin:0}
+  .gate-btn{width:100%; padding:11px 14px; font-size:15px; text-decoration:none}
+  .gate-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+  .gate-actions .btn{flex:1 1 auto}
+  .gate-checking{padding:14px 0 8px; font-size:15px; color:var(--muted)}
+  @media (max-width:560px){
+    .brand small{display:none}
+    .brand h1{font-size:15px}
+    header{padding:8px 188px 8px 10px}
+    .toolbar{padding:6px 10px}
+    .msg .cell{padding:calc(var(--chat-font) * .25) 6px}
+    .col-head{padding:6px 6px}
+    .filterbox input{width:96px}
+  }
+</style>
+</head>
+<body class="gate-locked">
+
+<div id="gateScreen" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="gate-card">
+    <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path fill="#9146ff" d="M4.3 1.5 1.8 6.1v15.4h6.1v2.5h2.9l2.4-2.5h3.9L21.9 17V1.5H4.3zm15.6 14.3-2.8 2.9h-5.2l-2.2 2.2v-2.2H5.6V3.9h14.3v11.9zM17 7.1h-1.9v5.4H17V7.1zm-5.1 0H10v5.4h1.9V7.1z"/></svg>
+    <h1 id="gateTitle">サブスクライバー限定のビューワーです</h1>
+    <div id="gateChecking">
+      <p class="gate-checking">サブスクを確認中…</p>
+    </div>
+    <div id="gateLogin" hidden>
+      <p class="gate-msg">このビューワーは <b>kiu_yoshida</b> のサブスクライバー限定です。<br />使うには、Twitchで認証してサブスクを確認してください。</p>
+      <button class="btn btn-primary gate-btn" id="gateAuthBtn" type="button">Twitchで認証</button>
+      <button class="btn gate-btn" id="gateRetryBtn" type="button" hidden style="margin-top:8px">再確認</button>
+      <p class="gate-err" id="gateLoginMsg" role="status" aria-live="polite"></p>
+      <p class="gate-note">チャンネル主（kiu_yoshida）本人は、そのまま使えます。</p>
+    </div>
+    <div id="gateBlocked" hidden>
+      <p class="gate-msg">サブスクが確認できませんでした。<br />このビューワーは kiu_yoshida のサブスクライバー限定です。</p>
+      <a class="btn btn-primary gate-btn" href="https://www.twitch.tv/subs/kiu_yoshida" target="_blank" rel="noopener">kiu_yoshida をサブスクする</a>
+      <div class="gate-actions">
+        <button class="btn" id="gateRecheckBtn" type="button">再確認</button>
+        <button class="btn" id="gateSwitchBtn" type="button">別のアカウントで認証し直す</button>
+      </div>
+      <p class="gate-err" id="gateBlockedMsg" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="#9146ff" d="M4.3 1.5 1.8 6.1v15.4h6.1v2.5h2.9l2.4-2.5h3.9L21.9 17V1.5H4.3zm15.6 14.3-2.8 2.9h-5.2l-2.2 2.2v-2.2H5.6V3.9h14.3v11.9zM17 7.1h-1.9v5.4H17V7.1zm-5.1 0H10v5.4h1.9V7.1z"/></svg>
+    <h1>Twitchコメントビューワー<small>kiu_yoshida のサブスクライバー限定</small></h1>
+  </div>
+  <div class="connect">
+    <div class="channel-wrap">
+      <span>#</span>
+      <input id="channelInput" type="text" value="kiu_yoshida" placeholder="チャンネル名（例: kiu_yoshida）" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="チャンネル名" />
+    </div>
+    <button class="btn btn-primary" id="connectBtn" type="button">接続する</button>
+    <button class="btn btn-danger" id="disconnectBtn" type="button" disabled>切断</button>
+  </div>
+  <div class="status" role="status" aria-live="polite">
+    <span class="dot" id="statusDot"></span><span id="statusText">未接続</span>
+  </div>
+  <button class="btn" id="themeBtn" type="button" aria-label="テーマ切替">🌙 / ☀️</button>
+</header>
+
+<div class="authbar">
+  <button class="auth-toggle" id="authToggle" type="button" aria-expanded="false" aria-controls="authBody"><span class="chev" aria-hidden="true">▸</span> ログイン（任意）— 自分として送信・モデレーション・参加者リスト <span id="authState">未ログイン（匿名で接続します）</span></button>
+</div>
+
+<div class="auth-body settings-overlay" id="authBody" hidden>
+  <div class="settings-panel wide" role="dialog" aria-modal="true" aria-labelledby="authPanelTitle">
+    <div class="settings-head">
+      <h2 id="authPanelTitle">ログイン（任意）<span class="settings-sub">自分として送信・モデレーション・参加者リストを使うための設定です</span></h2>
+      <button class="mini-btn settings-close" type="button" data-close-settings="auth">✕ 閉じる</button>
+    </div>
+    <div class="settings-content auth-content">
+      <div class="auth-grid">
+        <label>あなたのTwitchユーザー名
+          <input id="authUser" type="text" placeholder="例: kiu_yoshida" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+        <label>OAuthトークン
+          <input id="authToken" type="password" placeholder="oauth:〜 でもそのまま貼れます" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+        <div class="clientid-cell">
+          <label for="authClientId">Client ID（任意・同接の公式取得用）</label>
+          <div class="clientid-row">
+            <input id="authClientId" type="text" placeholder="アプリ「kiu-chatters」のClient ID" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <button class="btn clientid-open-btn" id="clientIdOpenBtn" type="button">Client IDの場所を開く</button>
+          </div>
+          <p class="clientid-hint">アプリ名をクリック → ページの一番下に Client ID と表示されています</p>
+        </div>
+        <label>リダイレクトURI（トークン取得用）
+          <input id="authRedirect" type="text" value="http://localhost" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+      </div>
+      <div class="auth-actions">
+        <button class="btn btn-primary" id="authUrlBtn" type="button">① 許可ページを開く</button>
+        <button class="btn" id="authPasteBtn" type="button">② URLを取り込む</button>
+        <button class="btn" id="authValidateBtn" type="button">トークンを確認</button>
+        <button class="btn btn-danger" id="authClearBtn" type="button">ログアウト（消去）</button>
+        <button class="btn btn-danger" id="gateLogoutBtn" type="button">サブスク認証を解除（ログアウト）</button>
+      </div>
+      <p class="auth-note">
+        このWEB版は kiu_yoshida のサブスク確認を通ったときの認証でログインしています。「サブスク認証を解除（ログアウト）」を押すと、その認証を消して最初の確認画面に戻ります。
+      </p>
+      <p class="auth-lead">ログインすると自動でつながります</p>
+      <p class="auth-note">
+        一度ログインすれば、次からは開くだけで自動接続します。入力は初回だけです。
+      </p>
+      <p class="auth-note">
+        保存されるのはこのパソコンの中だけ。外には送られません。<br />
+        消したいときは「ログアウト（消去）」を押してください。<br />
+        ※ 共用パソコンでは使わないでください。
+      </p>
+      <p class="auth-subhead">初回だけの手順</p>
+      <ol class="auth-steps">
+        <li>Client IDを入れて「① 許可ページを開く」を押す</li>
+        <li>Twitchの画面で「許可」を押す</li>
+        <li>飛んだ先のページのURLをコピーする（ページが開けなくてもOK）</li>
+        <li>「② URLを取り込む」を押す</li>
+      </ol>
+      <p class="auth-note">
+        これで自動で接続されて、保存されます。
+      </p>
+      <p class="auth-note">
+        トークンが切れたときだけ、もう一度この手順をやってください。<br />
+        トークンはパスワードと同じくらい大事なので、他人に見せないでください。
+      </p>
+      <p class="auth-subhead">ログインするとできること</p>
+      <ul class="auth-feats">
+        <li>自分としてコメントを送れる（/slow や /clear などのコマンドもOK）</li>
+        <li>自分の配信では、コメントの削除・タイムアウト・BANができる</li>
+        <li>「参加者リスト」で、今いる人の名前と滞在時間が見られる</li>
+      </ul>
+      <details class="auth-details">
+        <summary>詳しく（リダイレクトURIについて）</summary>
+        <p>リダイレクトURIは <b>http://localhost</b> のままでOKです（アプリ「kiu-chatters」側にも同じものが登録されている必要があります）。公開ページとして開いている場合は、リダイレクトURI欄にそのページのURLを入れて、アプリ側にも同じURLを登録すると、許可後にこのページへ直接戻って自動接続できます。</p>
+      </details>
+      <p id="authMsg" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <label><input type="checkbox" id="autoScrollChk" checked /> 自動スクロール</label>
+  <label><input type="checkbox" id="noticeChk" checked /> 通知（サブスク・ギフト・レイド等）</label>
+  <label><input type="checkbox" id="joinChk" /> 入退室を表示</label>
+  <button class="mini-btn" id="joinPopBtn" type="button" title="入退室だけを別の小さなウィンドウで表示します（チャット欄のチェックがOFFでも記録されます）">🪟 入退室を別窓で開く</button>
+  <label title="外国語のコメントを日本語に翻訳して、原文の下に併記します。Chromeではブラウザ内蔵の翻訳を使い、それ以外のブラウザ（アプリ内ブラウザ・Electron版など）では無料の翻訳サービス経由で訳します。その場合、翻訳するコメント文だけが翻訳サービスへ送信されます。キー入力は不要です"><input type="checkbox" id="translateChk" /> 翻訳（日本語）</label>
+  <div class="filterbox" title="この文字を含むコメントだけ表示">
+    <span aria-hidden="true">🔍</span>
+    <input id="filterInput" type="text" placeholder="絞り込み" aria-label="絞り込み" />
+  </div>
+  <div class="filterbox" title="この文字を含むコメントを隠す">
+    <span aria-hidden="true">🚫</span>
+    <input id="ngInput" type="text" placeholder="NGワード" aria-label="NGワード" />
+  </div>
+  <label>文字
+    <input type="range" id="fontRange" min="13" max="28" step="1" value="20" aria-label="文字サイズ" />
+    <span id="fontVal">20px</span>
+  </label>
+  <label title="同接・10分アクティブ・コメント数・接続時間の数字の大きさ">数字
+    <input type="range" id="statRange" min="12" max="30" step="1" value="20" aria-label="数字の文字サイズ" />
+    <span id="statVal">20px</span>
+  </label>
+  <label title="「コメントだけ表示」のとき、数字バー（同接・アクティブ数など）を表示する位置">数字バーの位置
+    <select id="focusPosSel" aria-label="コメントだけ表示のときの数字バーの位置">
+      <option value="tr" selected>右上</option>
+      <option value="tl">左上</option>
+      <option value="br">右下</option>
+      <option value="bl">左下</option>
+    </select>
+  </label>
+  <button class="mini-btn" id="focusBtn" type="button" aria-pressed="false" title="接続バー・設定・フッターを隠してコメントを縦いっぱいに表示します（同接・アクティブ数などの統計は残ります）">⛶ コメントだけ表示</button>
+  <button class="mini-btn" id="pauseBtn" type="button" aria-pressed="false">⏸ 一時停止</button>
+  <button class="mini-btn" id="clearBtn" type="button">🗑 クリア</button>
+  <button class="mini-btn" id="colResetBtn" type="button" title="列の並びと幅を初期状態に戻します">↩ 列をリセット</button>
+  <button class="mini-btn" id="chattersBtn" type="button" title="チャット参加者を表示します。自分の配信では公式API（Helix）、それ以外はIRCで確認できた参加者を表示します">👥 参加者リスト</button>
+  <button class="mini-btn" id="badgeCfgBtn" type="button" aria-expanded="false" aria-controls="badgeBody" title="表示するバッジの種類を選べます（選んだ内容は保存されます）">🏅 バッジ設定</button>
+  <button class="mini-btn" id="soundCfgBtn" type="button" aria-expanded="false" aria-controls="soundBody" title="初コメ／今日初／サブスク／ギフト／ビッツ／引き換えなどのときに鳴る効果音の種類・音量・音源ファイルを設定します（設定は保存されます）">🔔 効果音設定</button>
+  <button class="mini-btn" id="transferBtn" type="button" aria-expanded="false" aria-controls="transferBody" title="設定をファイルに書き出したり、書き出した設定を読み込んだりします。ダウンロードでファイル名が変わって設定が引き継がれないときに使います">💾 設定の移行</button>
+  <span class="grow"></span>
+  <span class="stat" title="現在の視聴者数（同接）。Twitchのサイトに表示される赤い数字と同じ値を取得します（ログイン時は公式APIが優先）。約30秒ごとに更新。動画を見ている人が対象で、チャットだけの接続やボットはTwitch側でも数に含まれません">同接 <b id="viewerCount">—</b></span>
+  <span class="stat" title="配信中のアーカイブ（過去配信）に付く視聴回数そのものです。Twitch側が集計した数字をそのまま、約60秒ごとに取得して表示します。Twitch側の集計はまとめて更新されるため、数字は階段状に増え、実際の視聴より遅れて反映されます。配信が終わったあとも、アーカイブが再生されるたびに増え続けます。アーカイブ保存がOFFのチャンネルでは表示されません">視聴回数 <b id="viewTotal">—</b></span>
+  <span class="stat" title="直近10分間にコメントした人数（同じ人は1人として数えます。過去コメント分も時刻が10分以内なら含みます）">10分アクティブ <b id="activeCount">0人</b></span>
+  <span class="stat">コメント <b id="msgCount">0</b></span>
+  <span class="stat">接続時間 <b id="elapsed">--:--</b></span>
+</div>
+
+<div class="badge-body settings-overlay" id="badgeBody" hidden>
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="badgePanelTitle">
+    <div class="settings-head">
+      <h2 id="badgePanelTitle">🏅 バッジ設定<span class="settings-sub">表示するバッジの種類を選べます（選んだ内容は保存されます）</span></h2>
+      <button class="mini-btn settings-close" type="button" data-close-settings="badge">✕ 閉じる</button>
+    </div>
+    <div class="settings-content">
+    <div class="badge-checks" id="badgeChecks"></div>
+    <div class="badge-actions">
+      <button class="mini-btn" id="badgeAllBtn" type="button">全て表示</button>
+      <button class="mini-btn" id="badgeNoneBtn" type="button">全て隠す</button>
+    </div>
+    <p class="badge-note">チェックを外したバッジは表示されなくなります（設定は保存され、次回開いたときもそのままです）。バッジ画像は未ログインでも取得します（Twitchの公開データから、その配信のサブスクバッジなどの公式イラストを取得して、文字タイルの代わりに表示します）。取得できないときは文字タイルのままです。</p>
+    </div>
+  </div>
+</div>
+
+<div class="badge-body settings-overlay" id="transferBody" hidden>
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="transferPanelTitle">
+    <div class="settings-head">
+      <h2 id="transferPanelTitle">💾 設定の移行<span class="settings-sub">ファイル名が変わっても、設定をそのまま移せます</span></h2>
+      <button class="mini-btn settings-close" type="button" data-close-settings="transfer">✕ 閉じる</button>
+    </div>
+    <div class="settings-content">
+      <p class="badge-note" style="margin-top:0">設定は「ファイルの名前＋置き場所」ごとに保存されるため、ダウンロードしたときに名前が変わったファイル（末尾に (1) が付いたものなど）では、設定が引き継がれません。そういうときは、<b>古いファイル</b>で「設定を書き出す」を押して設定ファイルを作り、<b>新しいファイル</b>で「設定を読み込む」からそのファイルを選んでください。名前が違っても、設定がそのまま移ります。</p>
+      <div class="transfer-actions">
+        <button class="btn btn-primary" id="transferExportBtn" type="button">⬇ 設定を書き出す</button>
+        <label class="btn" for="transferFile">⬆ 設定を読み込む</label>
+        <input type="file" id="transferFile" accept=".json,application/json" hidden />
+      </div>
+      <p class="transfer-msg" id="transferMsg" role="status" aria-live="polite"></p>
+      <p class="badge-note">移るのは、チャンネル名・文字と数字のサイズ・列の並びと幅・テーマ・バッジ設定・効果音（自分の音源ファイルも含む）・リスナーごとの背景色・初コメの記録・ログイン情報など、このビューワーの設定すべてです。読み込むと、画面が自動で再読み込みされて反映されます。</p>
+      <p class="badge-note">⚠ 書き出したファイルには、ログイン用のトークンも含まれます。トークンはパスワードと同じくらい大事なものなので、このファイルは他人に渡したり、ネットに上げたりしないでください。</p>
+      <p class="badge-note">ちなみに、名前が変わる原因は「ダウンロードフォルダに同じ名前のファイルがすでにある」ことです。ダウンロードする前に、ダウンロードフォルダの古い同名ファイルを消す（または名前を変える）と、新しいファイルが同じ名前で保存されるので、その場合はこの移行なしで設定が引き継がれます。</p>
+    </div>
+  </div>
+</div>
+
+<div class="badge-body settings-overlay" id="soundBody" hidden>
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="soundPanelTitle">
+    <div class="settings-head">
+      <h2 id="soundPanelTitle">🔔 効果音設定<span class="settings-sub">初コメ／今日初／サブスク／ギフト／ビッツ／引き換えなどのときに鳴る音の種類・音量・音源ファイル（設定は保存されます）</span></h2>
+      <button class="mini-btn settings-close" type="button" data-close-settings="sound">✕ 閉じる</button>
+    </div>
+    <div class="settings-content">
+    <div class="sound-kind">
+      <div class="sound-kind-head">
+        <label><input type="checkbox" id="sndEverOn" /> ★ 初コメ（このチャンネルで初めて）の音</label>
+        <button class="mini-btn" id="sndEverTest" type="button">▶ テスト再生</button>
+      </div>
+      <div class="sound-kind-ctl">
+        <label>音の種類
+          <select id="sndEverPreset" aria-label="初コメの音の種類"></select>
+        </label>
+        <label>音量
+          <input type="range" id="sndEverVol" min="0" max="100" step="1" value="10" aria-label="初コメの音量" />
+          <span id="sndEverVolVal">10%</span>
+        </label>
+        <label class="mini-btn" for="sndEverFile">自分の音源ファイルを選ぶ</label>
+        <input type="file" id="sndEverFile" accept="audio/*" hidden />
+        <span class="sound-file-name" id="sndEverFileName">未選択</span>
+        <button class="mini-btn" id="sndEverFileDel" type="button" style="display:none">音源を消す</button>
+      </div>
+    </div>
+    <div class="sound-kind">
+      <div class="sound-kind-head">
+        <label><input type="checkbox" id="sndTodayOn" /> 今日初（その日初めて）の音</label>
+        <button class="mini-btn" id="sndTodayTest" type="button">▶ テスト再生</button>
+      </div>
+      <div class="sound-kind-ctl">
+        <label>音の種類
+          <select id="sndTodayPreset" aria-label="今日初の音の種類"></select>
+        </label>
+        <label>音量
+          <input type="range" id="sndTodayVol" min="0" max="100" step="1" value="10" aria-label="今日初の音量" />
+          <span id="sndTodayVolVal">10%</span>
+        </label>
+        <label class="mini-btn" for="sndTodayFile">自分の音源ファイルを選ぶ</label>
+        <input type="file" id="sndTodayFile" accept="audio/*" hidden />
+        <span class="sound-file-name" id="sndTodayFileName">未選択</span>
+        <button class="mini-btn" id="sndTodayFileDel" type="button" style="display:none">音源を消す</button>
+      </div>
+    </div>
+    <div class="sound-kind">
+      <div class="sound-kind-head">
+        <label><input type="checkbox" id="sndSubOn" /> サブスク（新規・更新）の音</label>
+        <button class="mini-btn" id="sndSubTest" type="button">▶ テスト再生</button>
+      </div>
+      <div class="sound-kind-ctl">
+        <label>音の種類
+          <select id="sndSubPreset" aria-label="サブスクの音の種類"></select>
+        </label>
+        <label>音量
+          <input type="range" id="sndSubVol" min="0" max="100" step="1" value="10" aria-label="サブスクの音量" />
+          <span id="sndSubVolVal">10%</span>
+        </label>
+        <label class="mini-btn" for="sndSubFile">自分の音源ファイルを選ぶ</label>
+        <input type="file" id="sndSubFile" accept="audio/*" hidden />
+        <span class="sound-file-name" id="sndSubFileName">未選択</span>
+        <button class="mini-btn" id="sndSubFileDel" type="button" style="display:none">音源を消す</button>
+      </div>
+    </div>
+    <div class="sound-kind">
+      <div class="sound-kind-head">
+        <label><input type="checkbox" id="sndGiftOn" /> サブギフトの音</label>
+        <button class="mini-btn" id="sndGiftTest" type="button">▶ テスト再生</button>
+      </div>
+      <div class="sound-kind-ctl">
+        <label>音の種類
+          <select id="sndGiftPreset" aria-label="サブギフトの音の種類"></select>
+        </label>
+        <label>音量
+          <input type="range" id="sndGiftVol" min="0" max="100" step="1" value="10" aria-label="サブギフトの音量" />
+          <span id="sndGiftVolVal">10%</span>
+        </label>
+        <label class="mini-btn" for="sndGiftFile">自分の音源ファイルを選ぶ</label>
+        <input type="file" id="sndGiftFile" accept="audio/*" hidden />
+        <span class="sound-file-name" id="sndGiftFileName">未選択</span>
+        <button class="mini-btn" id="sndGiftFileDel" type="button" style="display:none">音源を消す</button>
+      </div>
+    </div>
+    <div class="sound-kind">
+      <div class="sound-kind-head">
+        <label><input type="checkbox" id="sndBitsOn" /> ビッツの音</label>
+        <button class="mini-btn" id="sndBitsTest" type="button">▶ テスト再生</button>
+      </div>
+      <div class="sound-kind-ctl">
+        <label>音の種類
+          <select id="sndBitsPreset" aria-label="ビッツの音の種類"></select>
+        </label>
+        <label>音量
+          <input type="range" id="sndBitsVol" min="0" max="100" step="1" value="10" aria-label="ビッツの音量" />
+          <span id="sndBitsVolVal">10%</span>
+        </label>
+        <label class="mini-btn" for="sndBitsFile">自分の音源ファイルを選ぶ</label>
+        <input type="file" id="sndBitsFile" accept="audio/*" hidden />
+        <span class="sound-file-name" id="sndBitsFileName">未選択</span>
+        <button class="mini-btn" id="sndBitsFileDel" type="button" style="display:none">音源を消す</button>
+      </div>
+    </div>
+    <div class="sound-kind">
+      <div class="sound-kind-head">
+        <label><input type="checkbox" id="sndRedeemOn" /> チャンネルポイント引き換えの音</label>
+        <button class="mini-btn" id="sndRedeemTest" type="button">▶ テスト再生</button>
+      </div>
+      <div class="sound-kind-ctl">
+        <label>音の種類
+          <select id="sndRedeemPreset" aria-label="引き換えの音の種類"></select>
+        </label>
+        <label>音量
+          <input type="range" id="sndRedeemVol" min="0" max="100" step="1" value="10" aria-label="引き換えの音量" />
+          <span id="sndRedeemVolVal">10%</span>
+        </label>
+        <label class="mini-btn" for="sndRedeemFile">自分の音源ファイルを選ぶ</label>
+        <input type="file" id="sndRedeemFile" accept="audio/*" hidden />
+        <span class="sound-file-name" id="sndRedeemFileName">未選択</span>
+        <button class="mini-btn" id="sndRedeemFileDel" type="button" style="display:none">音源を消す</button>
+      </div>
+    </div>
+    <div class="sound-kind">
+      <div class="sound-kind-head">
+        <label><input type="checkbox" id="sndStreakOn" /> 連続視聴（サブスク更新で連続月数が送られたとき）の音</label>
+        <button class="mini-btn" id="sndStreakTest" type="button">▶ テスト再生</button>
+      </div>
+      <div class="sound-kind-ctl">
+        <label>音の種類
+          <select id="sndStreakPreset" aria-label="連続視聴の音の種類"></select>
+        </label>
+        <label>音量
+          <input type="range" id="sndStreakVol" min="0" max="100" step="1" value="10" aria-label="連続視聴の音量" />
+          <span id="sndStreakVolVal">10%</span>
+        </label>
+        <label class="mini-btn" for="sndStreakFile">自分の音源ファイルを選ぶ</label>
+        <input type="file" id="sndStreakFile" accept="audio/*" hidden />
+        <span class="sound-file-name" id="sndStreakFileName">未選択</span>
+        <button class="mini-btn" id="sndStreakFileDel" type="button" style="display:none">音源を消す</button>
+      </div>
+    </div>
+    <div class="sound-actions">
+      <button class="mini-btn" id="soundSwapBtn" type="button">⇄ 2つの音を入れ替える</button>
+    </div>
+    <p class="badge-note">イベントごとに別々の音が鳴ります。音の種類・音量はそれぞれ変えられます（音量の初期値は全て10%です）。「自分の音源ファイル」を選ぶと、好きな音声ファイル（mp3など）をそのまま使えます。設定は保存され、次回開いたときもそのままです（大きなファイルは保存できないことがあり、その場合は開いている間だけ有効です）。過去コメントや、一時停止を解除したときの古いコメントでは鳴りません。サブスク／ギフト／連続視聴の音は、ツールバーの「通知」がONのときだけ鳴ります。</p>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div id="colHeader" role="row" aria-label="列ヘッダー（ドラッグで入れ替え、右端ドラッグで幅変更）"></div>
+  <div id="chatScroll">
+    <div id="emptyState">
+      <p class="big">チャンネル名を入れて「接続する」を押してください</p>
+      <p>そのまま接続すれば匿名で見られます。上の「ログイン（任意）」にトークンを入れると、自分として送信やモデレーションもできます。<br />
+      URL（<code>twitch.tv/チャンネル名</code>）を貼っても大丈夫です。</p>
+      <p>名前をタップすると、その人のユーザーカード（この配信でのコメント一覧・累計回数・今日初／初コメかどうか・入室中なら滞在時間）が開きます。カードの中から、その人のコメントを色枠で目立たせることもできます。<br />
+      自分のチャンネル名を含むコメント（メンション）は黄色くハイライトされます。</p>
+      <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、「コメントだけ表示」のときの数字バーの位置は「数字バーの位置」で変えられます。</p>
+      <p>接続すると過去のコメントも最大30件まで遡って表示します。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
+      <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
+      <p>入退室だけ見たいときは「入退室を別窓で開く」で専用の小さいウィンドウに出せます。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・接続時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
+    </div>
+    <ul id="chat" aria-live="off"></ul>
+    <button id="jumpBtn" type="button">↓ 最新へ</button>
+  </div>
+</main>
+
+<div id="modBar" aria-live="polite">
+  <span>対象: <span class="target" id="modTarget"></span></span>
+  <button class="mini-btn" id="modTimeoutBtn" type="button">タイムアウト 600秒</button>
+  <button class="mini-btn" id="modBanBtn" type="button">BAN</button>
+  <button class="mini-btn" id="modUnbanBtn" type="button">BAN／タイムアウト解除</button>
+  <span style="color:var(--muted)">※ 自分のチャンネルかモデレーター権限がある場合に実行できます</span>
+</div>
+
+<div id="sendBar">
+  <span class="who"><b id="sendAs"></b> として送信</span>
+  <input id="sendInput" type="text" placeholder="コメントを入力（Enterで送信）" autocomplete="off" aria-label="コメントを送信" />
+  <button class="btn btn-primary" id="sendBtn" type="button">送信</button>
+</div>
+
+<div id="userCard" role="dialog" aria-modal="true" aria-label="ユーザーカード">
+  <div class="uc-panel">
+    <div class="uc-head">
+      <span class="uc-name" id="ucName"></span>
+      <button class="mini-btn" id="ucCloseBtn" type="button">✕ 閉じる</button>
+    </div>
+    <div class="uc-meta" id="ucMeta"></div>
+    <div class="uc-actions">
+      <button class="mini-btn" id="ucPickBtn" type="button">この人のコメントを目立たせる</button>
+    </div>
+    <div class="uc-bg">
+      <span class="uc-bg-label">この人のコメントの背景色</span>
+      <span class="uc-bg-note">パレットから色を選ぶと、その人のコメント行の背景がその色になります（選んだ色は保存され、次回もそのままです）。「目立たせる」の枠とは別々に使えます。</span>
+      <div class="uc-swatches" id="ucSwatches"></div>
+    </div>
+    <div class="uc-list-head" id="ucListHead">この配信でのコメント</div>
+    <ul id="ucComments"></ul>
+  </div>
+</div>
+
+<aside id="chattersPanel" aria-label="チャット参加者リスト">
+  <div class="cp-head">
+    <h2>チャット参加者 <span id="chattersCount"></span></h2>
+    <button class="mini-btn" id="chattersRefreshBtn" type="button">更新</button>
+    <button class="mini-btn" id="chattersCloseBtn" type="button" aria-label="閉じる">✕</button>
+  </div>
+  <p id="chattersMsg">自分の配信／モデ権限のある配信では公式API（Helix）から取得し、それ以外はこのビューワーがIRC接続で確認した参加者（入室・コメントした人）を表示します。名前の横の「滞在」は、入室（または初コメント）から今までの時間です。入室時刻が分からない人は、このビューワーが接続した時点からの時間を「以上」付きで表示します。</p>
+  <ul id="chattersList"></ul>
+</aside>
+
+<footer tabindex="0" aria-label="説明（ホバーで全文表示）">
+  <span><span class="sw sw-today" aria-hidden="true"></span>青い帯＋正方形「今／今日初」タイル = その日初めてのコメント</span>
+  <span><span class="sw sw-ever" aria-hidden="true"></span>オレンジの帯＋枠＋正方形「★／初コメ」タイル = このチャンネルで初めてのコメント（ライブではTwitchの初コメ情報 first-msg で判定し、このブラウザの記録はタグが取れないときだけの補助）</span>
+  <span>バッジは1つの正方形ボックスの中に最大4つまで（2×2）収めて表示します。5つ以上あるときは最初の3つと「+残り数」でまとめます（ボックスにカーソルを合わせると内訳が分かります）。ボックスの高さは文字サイズに連動したコメント1行分（タイル1つ＝文字サイズ×1.5）に固定で、バッジが0〜2個のときはそのまま1段、3〜4個のときはタイルを小さくしてその1行分の高さの中に2×2で収まります。バッジの数で枠が縦に伸びることはなく、コメントの下に無駄な空白はできません。バッジが無い人でも同じ場所・同じ高さでボックスが確保されるので、人によって枠の大きさが変わることはありません。表示するバッジは「バッジ設定」で選べます。バッジ画像は未ログインでも取得して表示します（取れないときは文字タイル）。列はヘッダーをドラッグで入れ替え、右端をドラッグで幅変更できます</span>
+  <span>アイコン列には、リスナーがTwitchで設定しているプロフィール画像を表示します（取得できないときは名前の頭文字タイル）。列の順番は 時刻 → バッジ → アイコン → 名前 → コメント → 回数 が初期状態です</span>
+  <span>文字サイズ・数字サイズ・チェック・テーマ・列の並びと幅・チャンネル名は自動で保存され、次回開いたときに復元されます。バージョンが上がっても、前のバージョンで保存した設定は引き継がれ、初期設定には戻りません（初期の文字・数字サイズはどちらも20pxです）</span>
+  <span>接続先: Twitch チャット（irc-ws.chat.twitch.tv）／過去コメント: recent-messages.robotty.de</span>
+  <span>同接は約30秒ごとに更新（Twitchサイト表示の赤い数字と同じ値を取得。視聴の開始・終了が数字に反映されるまで数分かかることがあります）／10分アクティブは直近10分のコメント人数です</span>
+  <span>視聴回数は、配信中のアーカイブに付くTwitch側の集計をそのまま表示しています（約60秒ごとに更新）。アーカイブの動画自体は配信開始直後に作られるので、ライブ中から数えられています。ただしTwitch側の集計はまとめて更新されるため、数字は階段状に増えて反映には遅れがあり、配信終了後もアーカイブ視聴で増え続けます／アーカイブ保存がOFFのチャンネルでは「—」になります</span>
+  <span>コメント回数は、このビューワーが記録した分（接続時に読み込む過去コメント＋接続中のコメント）の集計です。その人の過去のコメント回数を数える公式APIはTwitchにありません</span>
+  <span>チャットに入っている人のコメントが対象です（視聴のみの人は表示されません）</span>
+  <span>「初めて」の判定は、ライブコメントではTwitchがコメントに付ける初コメ情報（first-msg）を正とし、first-msg が「初めてではない」場合はブラウザの記録による初コメ表示はしません。このブラウザに記録したコメント履歴（名前のみ）は、first-msg が取得できない場合だけの補助です／滞在時間は入室（または最初のコメント）から退室までの時間です</span>
+  <span>ログイン情報はこのブラウザに保存され、開くと自動でログイン接続します（「ログアウト（消去）」で消せます）</span>
+  <span>バッジ画像は未ログインでもTwitchの公開データから取得します（取得できないときは文字タイル表示）／効果音は「🔔 効果音設定」でイベントごとに種類・音量・音源ファイルを変更できます（音量の初期値は全て10%です）</span>
+  <span>サブスク（新規・更新）・サブギフト・レイドは「通知」ONのときにコメント欄へ表示され、数値も必ず併記します：サブスクはティアと累計月数、サブギフトは贈った相手・個数（まとめてギフトは人数分）とティア、レイドは人数です。ビッツはコメントにビッツ数（○ Bits）のチップが付いて目立つ行になります。チャンネルポイント引き換えは専用の引き換え行として、引き換えられた報酬の名前とポイント数まで表示します（報酬名は接続時にそのチャンネルの報酬一覧を取得して照合します。Twitch標準の報酬など一覧に無いものは「名前は取得できませんでした」と表示されます）。連続視聴は、サブスク更新で送られたときは連続月数、視聴マイルストーンで送られたときは連続回数（○回視聴）まで表示します。これらの効果音も「🔔 効果音設定」で変更できます</span>
+  <span>設定はこのブラウザに保存され、バージョンアップ後も引き継がれます（保存先のキーは変えず、新しい項目は既存の設定に足す形で読み込むため、前のバージョンの設定が初期化されることはありません）。ただし設定の保存先は「ファイルの名前＋置き場所」ごとで、ダウンロードで名前が変わったファイルでは引き継がれません。そのときはツールバーの「💾 設定の移行」から、古いファイルで設定を書き出して、新しいファイルで読み込めば、名前が違ってもそのまま移せます（ダウンロード前にダウンロードフォルダの古い同名ファイルを消しておくと、同じ名前で保存されて移行なしで引き継がれます）</span>
+  <span>名前をタップして開くユーザーカードでは、リスナーごとにコメントの背景色をカラーパレット（プリセット＋好きな色）から変更できます。選んだ色は保存され、その人のコメント行の背景に付きます。「目立たせる」の色枠とは別々に使えます</span>
+  <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
+  <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
+  <span>ブラウザ版 v2.2（WEB公開版）</span>
+</footer>
+
+<button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var channelInput=$("channelInput"), connectBtn=$("connectBtn"), disconnectBtn=$("disconnectBtn"),
+      statusDot=$("statusDot"), statusText=$("statusText"), chatEl=$("chat"), scrollEl=$("chatScroll"),
+      emptyState=$("emptyState"), msgCountEl=$("msgCount"), elapsedEl=$("elapsed"),
+      autoScrollChk=$("autoScrollChk"), noticeChk=$("noticeChk"), joinChk=$("joinChk"),
+      filterInput=$("filterInput"), ngInput=$("ngInput"), fontRange=$("fontRange"), fontVal=$("fontVal"),
+      pauseBtn=$("pauseBtn"), clearBtn=$("clearBtn"), jumpBtn=$("jumpBtn"), themeBtn=$("themeBtn"),
+      viewerCountEl=$("viewerCount"), activeCountEl=$("activeCount"), viewTotalEl=$("viewTotal");
+  var authUserEl=$("authUser"), authTokenEl=$("authToken"), authClientIdEl=$("authClientId"),
+      authRedirectEl=$("authRedirect"), authStateEl=$("authState"), authMsgEl=$("authMsg"),
+      authBodyEl=$("authBody"), authToggleEl=$("authToggle"), sendBarEl=$("sendBar"), sendInputEl=$("sendInput"),
+      sendAsEl=$("sendAs"), sendBtnEl=$("sendBtn"), modBarEl=$("modBar"), modTargetEl=$("modTarget"),
+      chattersBtn=$("chattersBtn"), chattersPanel=$("chattersPanel"), chattersListEl=$("chattersList"),
+      chattersMsgEl=$("chattersMsg"), chattersCountEl=$("chattersCount");
+
+  var ws=null, channel="", connectedAt=0, timerId=null, reconnectTimer=null;
+  var msgCount=0, paused=false, pickUser="", manualDisconnect=false, reconnectDelay=2000;
+  var userBgColors={}; // login(lower) -> CSS background colour for that listener's comment rows (picked from the palette in the user card; persisted with the UI settings)
+  var pending=[]; // paused queue
+  var activeUsers={}; // login(lower) -> last comment timestamp (ms), for 10-min active count
+  var seenMsgIds={}; // message id -> true, to avoid showing the same comment twice (history + live)
+  var commentCounts={}; // login(lower) -> number of comments in this stream session
+  var userRecords={}; // login(lower) -> {name, color, firstToday, firstEver, comments:[{ts,text}]} for the user card
+  var joinedAt={}; // login(lower) -> timestamp (ms) when the user was first seen in this session (JOIN or first comment)
+  var ircPresent={}; // login(lower) -> timestamp (ms) first confirmed present over IRC in this session (JOIN / NAMES reply / live comment); removed on PART. This is the current-participants list the chatters panel falls back to.
+  /* ---------- columns (order + widths, in-memory for this session) ---------- */
+  var COL_DEFS=[
+    {id:"time", label:"時刻", defW:56, minW:44, maxW:120},
+    {id:"badge", label:"バッジ", defW:76, minW:52, maxW:200},
+    {id:"icon", label:"アイコン", defW:52, minW:40, maxW:90},
+    {id:"name", label:"名前", defW:150, minW:80, maxW:420},
+    {id:"body", label:"コメント", defW:0, minW:80, maxW:0},
+    {id:"count", label:"回数", defW:58, minW:44, maxW:110}
+  ];
+  var DEFAULT_COL_ORDER=["time","badge","icon","name","body","count"];
+  var colOrder=DEFAULT_COL_ORDER.slice();
+  var colWidths={ time:56, badge:76, icon:52, name:150, count:58 };
+  function colDef(id){ for(var i=0;i<COL_DEFS.length;i++){ if(COL_DEFS[i].id===id) return COL_DEFS[i]; } return null; }
+  /* ---------- UI settings persistence (this browser only) ----------
+     Channel, checkboxes, font sizes, stats-bar position, theme and the
+     column order/widths are saved on every change and restored on open,
+     so closing and reopening the viewer no longer resets them. */
+  /* which badge types to show: badge-set key -> false hides it.
+     Missing key = shown. Persisted with the other UI settings. */
+  var badgeShow={};
+  /* sound effects: separate settings per event kind — the channel-first
+     (★ 初コメ) and day-first (今日初) comment sounds, plus sub/resub,
+     sub gift, bits, channel-point redemption and watch streak. preset
+     is a built-in synth sound id, or "custom" for a user-picked audio
+     file (whose data is stored separately — see the sound section
+     below). The default volume for every kind is 10%. Persisted with
+     the other UI settings. */
+  var soundCfg={
+    ever:{ on:true, preset:"fanfare", vol:10 },
+    today:{ on:true, preset:"chime", vol:10 },
+    sub:{ on:true, preset:"chime", vol:10 },
+    gift:{ on:true, preset:"bell", vol:10 },
+    bits:{ on:true, preset:"coin", vol:10 },
+    redeem:{ on:true, preset:"beep2", vol:10 },
+    streak:{ on:true, preset:"rising", vol:10 }
+  };
+  var SOUND_KIND_IDS=["ever","today","sub","gift","bits","redeem","streak"];
+  /* Settings persistence across versions: the storage key is NEVER
+     renamed between versions, and a second copy is kept under an
+     unversioned stable key. Loading merges whatever a previous version
+     saved — new fields added by an update are filled with their new
+     defaults, existing fields are never reset to defaults. The _v field
+     only records which version wrote the data, so a future update can
+     migrate a value whose DEFAULT changed (below: font/stat 15/13 were
+     the old defaults; a saved 15/13 from an old version with no _v is
+     treated as "never changed" and moves to the new 20px default,
+     while any other saved value is the user's own choice and is kept). */
+  var SETTINGS_KEY="twitchViewerSettings.v1";
+  var SETTINGS_STABLE_KEY="twitchViewerSettings";
+  var SETTINGS_VERSION=3;
+  var settingsSaveTimer=null;
+  function readStoredSettings(){
+    var candidates=[SETTINGS_KEY, SETTINGS_STABLE_KEY];
+    try{
+      for(var i=0;i<localStorage.length;i++){
+        var k=localStorage.key(i);
+        if(k && k.indexOf("twitchViewerSettings")===0 && candidates.indexOf(k)===-1) candidates.push(k);
+      }
+    }catch(e){}
+    for(var c=0;c<candidates.length;c++){
+      try{
+        var parsed=JSON.parse(localStorage.getItem(candidates[c])||"null");
+        if(parsed && typeof parsed==="object") return parsed;
+      }catch(e){}
+    }
+    return null;
+  }
+  function persistSettingsNow(){
+      try{
+        var g=function(id){ return document.getElementById(id); };
+        var tr=g("translateChk"), sr=g("statRange"), fp=g("focusPosSel");
+        var payload=JSON.stringify({
+          _v:SETTINGS_VERSION,
+          channel:(channelInput.value||"").trim(),
+          autoScroll:autoScrollChk.checked, notice:noticeChk.checked, join:joinChk.checked,
+          translate: tr ? !!tr.checked : false,
+          filter:filterInput.value, ng:ngInput.value,
+          fontSize:fontRange.value,
+          statSize: sr ? sr.value : "20",
+          focusPos: fp ? fp.value : "tr",
+          theme:document.documentElement.getAttribute("data-theme")||"",
+          colOrder:colOrder.slice(), colWidths:Object.assign({}, colWidths),
+          badgeShow:Object.assign({}, badgeShow),
+          userBg:Object.assign({}, userBgColors),
+          sound:JSON.parse(JSON.stringify(soundCfg))
+        });
+        try{ localStorage.setItem(SETTINGS_KEY, payload); }catch(e){}
+        try{ localStorage.setItem(SETTINGS_STABLE_KEY, payload); }catch(e){}
+      }catch(e){}
+  }
+  function saveSettings(){
+    if(settingsSaveTimer) return;
+    settingsSaveTimer=setTimeout(function(){
+      settingsSaveTimer=null;
+      persistSettingsNow();
+    }, 250);
+  }
+  // write any pending settings change right now (used before exporting,
+  // so the exported file always carries the latest values)
+  function flushSettings(){
+    if(settingsSaveTimer){ clearTimeout(settingsSaveTimer); settingsSaveTimer=null; }
+    persistSettingsNow();
+  }
+  function loadSettings(){
+    var s=readStoredSettings();
+    if(!s || typeof s!=="object") return;
+    var savedV = typeof s._v==="number" ? s._v : 0;
+    // value migrations are scoped to the version that introduced the new
+    // default: font/stat defaults changed at v2, the sound volume
+    // default (80% -> 10%) changed at v3
+    var fromOldVersion = savedV<2;
+    var g=function(id){ return document.getElementById(id); };
+    if(typeof s.channel==="string" && s.channel) channelInput.value=s.channel;
+    if(typeof s.autoScroll==="boolean") autoScrollChk.checked=s.autoScroll;
+    if(typeof s.notice==="boolean") noticeChk.checked=s.notice;
+    if(typeof s.join==="boolean") joinChk.checked=s.join;
+    var tr=g("translateChk");
+    if(tr && typeof s.translate==="boolean"){
+      tr.checked=s.translate;
+      document.body.classList.toggle("translate-on", s.translate);
+    }
+    if(typeof s.filter==="string") filterInput.value=s.filter;
+    if(typeof s.ng==="string") ngInput.value=s.ng;
+    var fs=parseInt(s.fontSize,10);
+    if(fromOldVersion && fs===15) fs=20; // old default -> new default (20px)
+    if(!isNaN(fs) && fs>=13 && fs<=28){
+      fontRange.value=String(fs); fontVal.textContent=fs+"px";
+      document.documentElement.style.setProperty("--chat-font", fs+"px");
+    }
+    var sr=g("statRange"), sv=g("statVal");
+    var ss=parseInt(s.statSize,10);
+    if(fromOldVersion && ss===13) ss=20; // old default -> new default (20px)
+    if(sr && !isNaN(ss) && ss>=12 && ss<=30){
+      sr.value=String(ss); if(sv) sv.textContent=ss+"px";
+      document.documentElement.style.setProperty("--stat-size", ss+"px");
+    }
+    var fp=g("focusPosSel");
+    if(fp && ["tr","tl","br","bl"].indexOf(s.focusPos)!==-1){
+      fp.value=s.focusPos;
+      document.body.classList.remove("pos-tr","pos-tl","pos-br","pos-bl");
+      document.body.classList.add("pos-"+s.focusPos);
+    }
+    if(s.theme==="dark" || s.theme==="light") document.documentElement.setAttribute("data-theme", s.theme);
+    else if(s.theme==="") document.documentElement.removeAttribute("data-theme");
+    if(Array.isArray(s.colOrder)){
+      var oldDefault=["time","badge","name","count","body"];
+      var isOldDefault = s.colOrder.length===oldDefault.length && oldDefault.every(function(id,i){ return s.colOrder[i]===id; });
+      if(fromOldVersion && isOldDefault){
+        colOrder=DEFAULT_COL_ORDER.slice();
+      } else {
+        var valid=s.colOrder.filter(function(id){ return !!colDef(id); });
+        // insert columns added by an update (e.g. icon) right after badge,
+        // instead of appending them at the end or resetting the order
+        COL_DEFS.forEach(function(d){
+          if(valid.indexOf(d.id)===-1){
+            if(d.id==="icon"){
+              var bi=valid.indexOf("badge");
+              valid.splice(bi===-1 ? valid.length : bi+1, 0, d.id);
+            } else if(d.id==="count" && valid.indexOf("body")!==-1){
+              valid.splice(valid.indexOf("body")+1, 0, d.id);
+            } else valid.push(d.id);
+          }
+        });
+        if(valid.length===COL_DEFS.length) colOrder=valid;
+      }
+    }
+    if(s.colWidths && typeof s.colWidths==="object"){
+      ["time","badge","icon","name","count"].forEach(function(id){
+        var w=parseInt(s.colWidths[id],10), def=colDef(id);
+        if(!isNaN(w) && def) colWidths[id]=Math.max(def.minW, def.maxW ? Math.min(def.maxW, w) : w);
+      });
+    }
+    if(s.badgeShow && typeof s.badgeShow==="object"){
+      for(var bk in s.badgeShow){ if(typeof s.badgeShow[bk]==="boolean") badgeShow[bk]=s.badgeShow[bk]; }
+    }
+    if(s.userBg && typeof s.userBg==="object"){
+      for(var uk in s.userBg){
+        if(typeof s.userBg[uk]==="string" && s.userBg[uk]) userBgColors[String(uk).toLowerCase()]=s.userBg[uk];
+      }
+    }
+    if(s.sound && typeof s.sound==="object"){
+      SOUND_KIND_IDS.forEach(function(k){
+        var sc=s.sound[k];
+        if(!sc || typeof sc!=="object") return;
+        if(typeof sc.on==="boolean") soundCfg[k].on=sc.on;
+        if(typeof sc.preset==="string" && sc.preset) soundCfg[k].preset=sc.preset;
+        var svol=parseInt(sc.vol,10);
+        if(!isNaN(svol)){
+          if(savedV<3 && svol===80) svol=10; // 80% was the old default volume -> new default is 10%
+          soundCfg[k].vol=Math.max(0, Math.min(100, svol));
+        }
+      });
+    }
+  }
+  loadSettings();
+  /* ---------- first-comment tracking (names only, kept in this browser) ---------- */
+  var SEEN_KEY="twitchViewerSeen.v1";
+  var seenEver={};  // channel -> { login:true }
+  var seenToday={}; // channel -> { "YYYY-MM-DD": { login:true } }
+  var seenSaveTimer=null;
+  function loadSeen(){
+    try{
+      var j=JSON.parse(localStorage.getItem(SEEN_KEY)||"null");
+      if(j && typeof j==="object"){
+        if(j.ever && typeof j.ever==="object") seenEver=j.ever;
+        if(j.today && typeof j.today==="object") seenToday=j.today;
+      }
+    }catch(e){}
+    // prune day buckets older than 7 days to keep the store small
+    var cutoff=new Date(); cutoff.setDate(cutoff.getDate()-7);
+    var cutKey=dayKey(cutoff.getTime());
+    for(var ch in seenToday){
+      for(var d in seenToday[ch]){ if(d<cutKey) delete seenToday[ch][d]; }
+    }
+  }
+  function saveSeen(){
+    if(seenSaveTimer) return;
+    seenSaveTimer=setTimeout(function(){
+      seenSaveTimer=null;
+      try{ localStorage.setItem(SEEN_KEY, JSON.stringify({ever:seenEver, today:seenToday})); }catch(e){}
+    }, 600);
+  }
+  function dayKey(tsMs){
+    var d=new Date(tsMs);
+    var p=function(n){return (n<10?"0":"")+n;};
+    return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+  }
+  // Returns {firstToday, firstEver} for this comment and records the user.
+  function checkFirst(login, tsMs){
+    var key=(login||"").toLowerCase();
+    if(!key || !channel) return {firstToday:false, firstEver:false};
+    if(!seenEver[channel]) seenEver[channel]={};
+    if(!seenToday[channel]) seenToday[channel]={};
+    var dk=dayKey(tsMs);
+    if(!seenToday[channel][dk]) seenToday[channel][dk]={};
+    var firstEver=!seenEver[channel][key];
+    var firstToday=firstEver ? true : !seenToday[channel][dk][key];
+    seenEver[channel][key]=true;
+    seenToday[channel][dk][key]=true;
+    saveSeen();
+    return { firstToday:firstToday, firstEver:firstEver };
+  }
+  function fmtDuration(ms){
+    if(ms<0) ms=0;
+    var s=Math.floor(ms/1000);
+    if(s<60) return s+"秒";
+    var m=Math.floor(s/60);
+    if(m<60) return m+"分"+(s%60>0 ? (s%60)+"秒" : "");
+    var h=Math.floor(m/60);
+    return h+"時間"+(m%60>0 ? (m%60)+"分" : "");
+  }
+  loadSeen();
+  var viewerTimer=null, historyLoading=false;
+  // auth state: kept in memory while open, and (at the user's own request for
+  // this single-user viewer) persisted in this browser only — see the
+  // saveLogin/loadLogin helpers in the auth section below
+  var auth={ user:"", token:"", clientId:"", userId:"", validated:false };
+  var isAuthed=false; // current connection is authenticated
+
+  var FALLBACK_COLORS=["#ff7f50","#9acd32","#ff4500","#2e8b57","#daa520","#d2691e","#5f9ea0","#1e90ff","#ff69b4","#8a2be2","#00ff7f","#b22222","#ff8c00","#7fff00","#ba55d3"];
+  function colorFor(name){
+    var h=0; for(var i=0;i<name.length;i++){ h=(h*31+name.charCodeAt(i))>>>0; }
+    return FALLBACK_COLORS[h%FALLBACK_COLORS.length];
+  }
+  // [full label (tooltip), css class, square symbol, tiny sub-label under the symbol]
+  var BADGE_LABEL={
+    broadcaster:["配信者","b-broadcaster","配","LIVE"], moderator:["モデレーター","b-moderator","M","MOD"], vip:["VIP","b-vip","V","VIP"],
+    subscriber:["サブスク","b-subscriber","サ","SUB"], founder:["初期サブスク","b-founder","初","SUB"],
+    prime:["Prime","b-prime","P","PRIME"], partner:["パートナー","b-partner","★","PARTNER"], turbo:["Turbo","b-turbo","T","TURBO"],
+    staff:["Staff","b-staff","S","STAFF"], "premium":["Prime","b-prime","P","PRIME"], "bits-leader":["Bitsリーダー","b-prime","◆","BITS"],
+    "hype-train":["Hype Train","b-prime","H","HYPE"], "sub-gifter":["サブスクギフト","b-founder","贈","GIFT"], admin:["Admin","b-staff","S","ADMIN"],
+    global_mod:["モデレーター","b-moderator","M","MOD"], bot:["Bot","b-bot","B","BOT"]
+  };
+
+  /* Official badge artwork from Twitch, keyed "set_id/version_id" ->
+     image URL. Filled by loadBadgeArt(): via Helix /chat/badges when a
+     Client ID + token are available, otherwise via Twitch's public web
+     data (GraphQL), which needs no login. Empty when neither worked, in
+     which case the text tiles are used. */
+  var badgeArt={};
+  var badgeArtHelixChannel="";
+  var badgeArtPublicChannel="";
+
+  /* Channel-point reward names, keyed custom-reward-id -> {title, cost}.
+     A redemption PRIVMSG only carries the reward's ID, never its name,
+     so on connect the channel's custom rewards are fetched once via
+     Twitch's public web GraphQL (no login needed): user(login){ id }
+     then channel(id){ communityPointsSettings { customRewards } }.
+     Redemption rows rendered before the list arrives are rewritten in
+     place by applyRewardTitles(). Rewards that are not in the list
+     (e.g. Twitch's built-in rewards) keep a generic label instead. */
+  var rewardTitles={};
+  var rewardTitlesChannel="";
+  function rewardLabelFor(rewardId){
+    var r=rewardId ? rewardTitles[rewardId] : null;
+    if(r && r.title){
+      return "「"+r.title+(typeof r.cost==="number" ? "（"+r.cost.toLocaleString("ja-JP")+"ポイント）" : "")+"」";
+    }
+    return "チャンネルポイント報酬（名前は取得できませんでした）";
+  }
+  function applyRewardTitles(){
+    Array.prototype.forEach.call(chatEl.querySelectorAll(".redeem-name[data-reward-id]"), function(el){
+      el.textContent=rewardLabelFor(el.dataset.rewardId);
+    });
+  }
+  function loadRewardTitles(){
+    if(!channel) return;
+    if(rewardTitlesChannel===channel) return;
+    rewardTitlesChannel=channel;
+    var forChannel=channel;
+    gqlFetch("query($login:String!){ user(login:$login){ id } }", { login:forChannel })
+      .then(function(j){
+        var u=j && j.data && j.data.user;
+        if(!u || !u.id) throw new Error("no user id");
+        return gqlFetch("query($id:ID!){ channel(id:$id){ communityPointsSettings { customRewards { id title cost isEnabled } } } }", { id:u.id });
+      })
+      .then(function(j){
+        if(forChannel!==channel) return; // channel changed while fetching
+        var ch=j && j.data && j.data.channel;
+        var list=(ch && ch.communityPointsSettings && ch.communityPointsSettings.customRewards) || [];
+        if(!list.length){
+          if(rewardTitlesChannel===forChannel) rewardTitlesChannel=""; // allow a later retry
+          return;
+        }
+        var map={};
+        list.forEach(function(rw){
+          if(rw && rw.id && rw.title) map[rw.id]={ title:rw.title, cost:(typeof rw.cost==="number" ? rw.cost : null) };
+        });
+        rewardTitles=map;
+        applyRewardTitles();
+      })
+      .catch(function(){
+        if(rewardTitlesChannel===forChannel) rewardTitlesChannel=""; // allow a later retry
+      });
+  }
+  function badgeImageFor(setId, ver){
+    if(!setId) return "";
+    if(ver && badgeArt[setId+"/"+ver]) return badgeArt[setId+"/"+ver];
+    if(badgeArt[setId+"/0"]) return badgeArt[setId+"/0"];
+    var any="";
+    for(var k in badgeArt){ if(k.indexOf(setId+"/")===0) any=badgeArt[k]; }
+    return any;
+  }
+  // show/hide already-rendered badge tiles after the selection changes
+  function applyBadgeVisibility(){
+    Array.prototype.forEach.call(chatEl.querySelectorAll(".badge[data-badge-set]"), function(el){
+      el.style.display = badgeShow[el.dataset.badgeSet]===false ? "none" : "";
+    });
+    Array.prototype.forEach.call(chatEl.querySelectorAll(".first-badge[data-first-kind]"), function(el){
+      var key = el.dataset.firstKind==="ever" ? "first-ever" : "first-today";
+      el.style.display = badgeShow[key]===false ? "none" : "";
+    });
+  }
+  // swap text tiles for the official artwork once it has been fetched
+  function applyBadgeArt(){
+    Array.prototype.forEach.call(chatEl.querySelectorAll(".badge[data-badge-set]"), function(el){
+      if(el.querySelector("img.badge-img")) return;
+      var url=badgeImageFor(el.dataset.badgeSet, el.dataset.badgeVer||"");
+      if(!url) return;
+      el.innerHTML="";
+      var im=document.createElement("img");
+      im.className="badge-img"; im.src=url; im.alt=el.title||"";
+      im.loading="lazy";
+      el.appendChild(im);
+      el.classList.add("has-img");
+    });
+  }
+
+  function setStatus(kind, text){
+    statusDot.className="dot"+(kind?" "+kind:"");
+    statusText.textContent=text;
+  }
+  function fmtTime(d){
+    var p=function(n){return (n<10?"0":"")+n;};
+    return p(d.getHours())+":"+p(d.getMinutes());
+  }
+  function parseChannel(raw){
+    var s=(raw||"").trim();
+    s=s.replace(/^https?:\/\/(www\.)?twitch\.tv\//i,"").replace(/\/.*$/,"");
+    s=s.replace(/^#/,"").replace(/\s+/g,"");
+    return s.toLowerCase();
+  }
+
+  /* ---------- IRC parsing ---------- */
+  function parseLine(line){
+    var msg={tags:{}, prefix:"", command:"", params:[]};
+    var rest=line;
+    if(rest.charAt(0)==="@"){
+      var sp=rest.indexOf(" ");
+      var tagStr=rest.slice(1,sp); rest=rest.slice(sp+1);
+      tagStr.split(";").forEach(function(pair){
+        var eq=pair.indexOf("=");
+        if(eq===-1){ msg.tags[pair]=""; }
+        else{ msg.tags[pair.slice(0,eq)]=unescapeTag(pair.slice(eq+1)); }
+      });
+    }
+    if(rest.charAt(0)===":"){
+      var sp2=rest.indexOf(" ");
+      msg.prefix=rest.slice(1,sp2); rest=rest.slice(sp2+1);
+    }
+    var trailIdx=rest.indexOf(" :");
+    var head = trailIdx===-1 ? rest : rest.slice(0,trailIdx);
+    var parts=head.split(" ");
+    msg.command=parts[0]; msg.params=parts.slice(1);
+    if(trailIdx!==-1){ msg.params.push(rest.slice(trailIdx+2)); }
+    return msg;
+  }
+  function unescapeTag(v){
+    return v.replace(/\\s/g," ").replace(/\\:/g,";").replace(/\\\\/g,"\\").replace(/\\r/g,"").replace(/\\n/g," ");
+  }
+  function nickFromPrefix(prefix){
+    var i=prefix.indexOf("!"); return i===-1?prefix:prefix.slice(0,i);
+  }
+
+  /* ---------- listener profile icons (avatars) ---------- */
+  // Twitch IRC does not carry a profile image, so the icon each listener
+  // set on Twitch is fetched from Twitch's public web data (the same
+  // no-login GraphQL route as the badge artwork): user.profileImageURL.
+  // Results are cached per login for this session; until (or unless) an
+  // image arrives, a round tile with the name's first letter is shown.
+  var avatarCache={}; // login(lower) -> image URL, or "" when none/failed
+  var avatarPending={};
+  var avatarQueue=[], avatarRunning=0;
+  function avatarNode(loginKey, name){
+    var url=avatarCache[loginKey];
+    var nm=name||loginKey||"";
+    if(url){
+      var im=document.createElement("img");
+      im.className="avatar-img"; im.src=url; im.loading="lazy";
+      im.alt=nm+" のアイコン"; im.title=nm+" のアイコン（Twitchで設定したプロフィール画像）";
+      im.dataset.avatarFor=loginKey; im.dataset.avatarName=nm;
+      return im;
+    }
+    var fb=document.createElement("span");
+    fb.className="avatar-fallback";
+    fb.textContent=(nm.trim().charAt(0)||"?").toUpperCase();
+    fb.style.background=colorFor(loginKey||nm);
+    fb.title=nm+" のアイコン";
+    fb.dataset.avatarFor=loginKey; fb.dataset.avatarName=nm;
+    return fb;
+  }
+  function refreshAvatars(loginKey){
+    Array.prototype.forEach.call(document.querySelectorAll('[data-avatar-for="'+loginKey+'"]'), function(old){
+      var parent=old.parentNode; if(!parent) return;
+      var fresh=avatarNode(loginKey, old.dataset.avatarName||loginKey);
+      if(old.style.width) fresh.style.width=old.style.width;
+      if(old.style.height) fresh.style.height=old.style.height;
+      if(old.style.fontSize) fresh.style.fontSize=old.style.fontSize;
+      parent.replaceChild(fresh, old);
+    });
+  }
+  function pumpAvatarQueue(){
+    while(avatarRunning<3 && avatarQueue.length){
+      var login=avatarQueue.shift(); avatarRunning++;
+      (function(loginKey){
+        var done=function(url){
+          avatarCache[loginKey]=url||"";
+          delete avatarPending[loginKey];
+          avatarRunning--; refreshAvatars(loginKey); pumpAvatarQueue();
+        };
+        try{
+          gqlFetch("query($login:String!){ user(login:$login){ profileImageURL(width:70) } }", { login:loginKey })
+            .then(function(j){
+              var u=j && j.data && j.data.user;
+              done(u && u.profileImageURL ? u.profileImageURL : "");
+            })
+            .catch(function(){ done(""); });
+        }catch(e){ done(""); }
+      })(login);
+    }
+  }
+  function ensureAvatar(loginKey, name){
+    if(!loginKey) return;
+    if(Object.prototype.hasOwnProperty.call(avatarCache, loginKey)) return;
+    if(avatarPending[loginKey]) return;
+    avatarPending[loginKey]=true;
+    avatarQueue.push(loginKey);
+    pumpAvatarQueue();
+  }
+
+  /* ---------- rendering ---------- */
+  function renderMessageWithEmotes(text, emotesTag){
+    var frag=document.createDocumentFragment();
+    if(!emotesTag){ frag.appendChild(document.createTextNode(text)); return frag; }
+    var chars=Array.from(text); // code points
+    var ranges=[];
+    emotesTag.split("/").forEach(function(part){
+      var c=part.indexOf(":"); if(c===-1) return;
+      var id=part.slice(0,c);
+      part.slice(c+1).split(",").forEach(function(r){
+        var se=r.split("-"); if(se.length!==2) return;
+        var s=parseInt(se[0],10), e=parseInt(se[1],10);
+        if(!isNaN(s)&&!isNaN(e)) ranges.push({s:s,e:e,id:id});
+      });
+    });
+    if(!ranges.length){ frag.appendChild(document.createTextNode(text)); return frag; }
+    ranges.sort(function(a,b){return a.s-b.s;});
+    var pos=0;
+    ranges.forEach(function(r){
+      if(r.s<pos) return;
+      if(r.s>pos) frag.appendChild(document.createTextNode(chars.slice(pos,r.s).join("")));
+      var img=document.createElement("img");
+      img.className="emote";
+      img.src="https://static-cdn.jtvnw.net/emoticons/v2/"+r.id+"/default/dark/3.0";
+      img.alt=chars.slice(r.s,r.e+1).join("");
+      img.title=img.alt; img.loading="lazy";
+      frag.appendChild(img);
+      pos=r.e+1;
+    });
+    if(pos<chars.length) frag.appendChild(document.createTextNode(chars.slice(pos).join("")));
+    return frag;
+  }
+  function isNearBottom(){
+    return scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 120;
+  }
+  function afterAppend(wasNear){
+    if(autoScrollChk.checked && wasNear){
+      scrollEl.scrollTop=scrollEl.scrollHeight; jumpBtn.classList.remove("show");
+    } else if(autoScrollChk.checked){
+      jumpBtn.classList.add("show");
+    }
+    while(chatEl.children.length>400){ chatEl.removeChild(chatEl.firstChild); }
+  }
+  function addSystem(text, isErr){
+    var wasNear=isNearBottom();
+    var li=document.createElement("li");
+    li.className="system"+(isErr?" err":""); li.textContent=text;
+    chatEl.appendChild(li); afterAppend(wasNear);
+  }
+  function addNotice(label, text){
+    if(!noticeChk.checked) return;
+    var wasNear=isNearBottom();
+    var li=document.createElement("li"); li.className="notice";
+    var b=document.createElement("span"); b.className="nlabel"; b.textContent=label;
+    li.appendChild(b); li.appendChild(document.createTextNode(text));
+    chatEl.appendChild(li); afterAppend(wasNear);
+  }
+  /* ---------- 10-min active commenters ---------- */
+  function updateActiveCount(){
+    var cutoff=Date.now()-10*60*1000, c=0, k;
+    for(k in activeUsers){
+      if(activeUsers[k]>=cutoff) c++; else delete activeUsers[k];
+    }
+    if(activeCountEl) activeCountEl.textContent=c+"人";
+  }
+  setInterval(updateActiveCount, 15000);
+  function trackActive(login, tsMs){
+    if(!login) return;
+    var key=login.toLowerCase();
+    if(!activeUsers[key] || activeUsers[key]<tsMs) activeUsers[key]=tsMs;
+    updateActiveCount();
+  }
+  // highlight (or un-highlight) the picked user's comments everywhere
+  function applyPick(){
+    Array.prototype.forEach.call(chatEl.querySelectorAll(".msg"), function(el){
+      el.classList.toggle("self-pick", !!pickUser && el.dataset.user===pickUser);
+    });
+    updateModBar();
+  }
+  // per-listener background colour: repaint that listener's rows already
+  // on screen (new rows pick the colour up in addChat). The colour is an
+  // inline background, independent of the 目立たせる outline frame, so
+  // the two can be combined.
+  function applyUserBg(loginKey){
+    var col=userBgColors[loginKey]||"";
+    Array.prototype.forEach.call(chatEl.querySelectorAll('.msg[data-user="'+loginKey+'"]'), function(el){
+      el.style.background = col || "";
+    });
+  }
+  function setUserBg(loginKey, cssColor){
+    if(!loginKey) return;
+    if(cssColor) userBgColors[loginKey]=cssColor;
+    else delete userBgColors[loginKey];
+    applyUserBg(loginKey);
+    saveSettings();
+  }
+  function addHistorySep(text){
+    var wasNear=isNearBottom();
+    var li=document.createElement("li"); li.className="history-sep"; li.textContent=text;
+    chatEl.appendChild(li); afterAppend(wasNear);
+  }
+
+  /* ---------- column header: reorder by drag, resize by edge drag ---------- */
+  var colHeaderEl=document.getElementById("colHeader");
+  function applyColWidths(){
+    var root=document.documentElement.style;
+    root.setProperty("--w-time", colWidths.time+"px");
+    root.setProperty("--w-badge", colWidths.badge+"px");
+    root.setProperty("--w-icon", (colWidths.icon||52)+"px");
+    root.setProperty("--w-name", colWidths.name+"px");
+    root.setProperty("--w-count", colWidths.count+"px");
+  }
+  function applyColOrder(){
+    // reorder existing message cells to match colOrder
+    Array.prototype.forEach.call(chatEl.querySelectorAll(".msg"), function(row){
+      colOrder.forEach(function(id){
+        var cell=row.querySelector('[data-col="'+id+'"]');
+        if(cell) row.appendChild(cell);
+      });
+    });
+  }
+  function renderColHeader(){
+    if(!colHeaderEl) return;
+    colHeaderEl.innerHTML="";
+    colOrder.forEach(function(id){
+      var def=colDef(id); if(!def) return;
+      var head=document.createElement("div");
+      head.className="col-head"; head.dataset.col=id; head.setAttribute("role","columnheader");
+      var grip=document.createElement("span"); grip.className="grip"; grip.textContent=def.label;
+      grip.title="ドラッグで列を入れ替え";
+      grip.draggable=true;
+      grip.addEventListener("dragstart", function(e){
+        e.dataTransfer.setData("text/plain", id);
+        e.dataTransfer.effectAllowed="move";
+      });
+      head.addEventListener("dragover", function(e){
+        e.preventDefault(); e.dataTransfer.dropEffect="move";
+        head.classList.add("drag-over");
+      });
+      head.addEventListener("dragleave", function(){ head.classList.remove("drag-over"); });
+      head.addEventListener("drop", function(e){
+        e.preventDefault(); head.classList.remove("drag-over");
+        var from=e.dataTransfer.getData("text/plain");
+        if(!from || from===id) return;
+        var fi=colOrder.indexOf(from), ti=colOrder.indexOf(id);
+        if(fi===-1 || ti===-1) return;
+        colOrder.splice(fi,1); colOrder.splice(ti,0,from);
+        renderColHeader(); applyColOrder(); saveSettings();
+      });
+      head.appendChild(grip);
+      if(id!=="body"){
+        var handle=document.createElement("span");
+        handle.className="col-resize"; handle.title="ドラッグで幅を変更";
+        handle.setAttribute("aria-hidden","true");
+        handle.addEventListener("pointerdown", function(e){
+          e.preventDefault();
+          var startX=e.clientX, startW=colWidths[id];
+          handle.setPointerCapture(e.pointerId);
+          function onMove(ev){
+            var w=startW+(ev.clientX-startX);
+            if(w<def.minW) w=def.minW;
+            if(def.maxW && w>def.maxW) w=def.maxW;
+            colWidths[id]=Math.round(w);
+            applyColWidths();
+          }
+          function onUp(){
+            handle.removeEventListener("pointermove", onMove);
+            handle.removeEventListener("pointerup", onUp);
+            handle.removeEventListener("pointercancel", onUp);
+            saveSettings();
+          }
+          handle.addEventListener("pointermove", onMove);
+          handle.addEventListener("pointerup", onUp);
+          handle.addEventListener("pointercancel", onUp);
+        });
+        head.appendChild(handle);
+      }
+      colHeaderEl.appendChild(head);
+    });
+    applyColWidths();
+  }
+  var colResetBtn=document.getElementById("colResetBtn");
+  if(colResetBtn){
+    colResetBtn.addEventListener("click", function(){
+      colOrder=DEFAULT_COL_ORDER.slice();
+      colWidths={ time:56, badge:76, icon:52, name:150, count:58 };
+      renderColHeader(); applyColOrder(); saveSettings();
+      addSystem("列の並びと幅を初期状態に戻しました（時刻・バッジ・アイコン・名前・コメント・回数）");
+    });
+  }
+  renderColHeader();
+
+  function addChat(m, opts){
+    opts=opts||{};
+    var tags=m.tags;
+    // de-duplicate: the same comment can arrive both via history and live
+    if(tags.id){
+      if(seenMsgIds[tags.id]) return;
+      seenMsgIds[tags.id]=true;
+    }
+    var login=nickFromPrefix(m.prefix);
+    var name=tags["display-name"]||login;
+    var text=m.params[m.params.length-1]||"";
+    var tsMs=parseInt(tags["tmi-sent-ts"]||"",10);
+    if(isNaN(tsMs)) tsMs=Date.now();
+    trackActive(login, tsMs);
+    // per-user comment count for this stream + first-comment flags.
+    // Counted before the filters so hidden comments still count.
+    var loginKey=login.toLowerCase();
+    commentCounts[loginKey]=(commentCounts[loginKey]||0)+1;
+    var myCount=commentCounts[loginKey];
+    if(!joinedAt[loginKey]) joinedAt[loginKey]=tsMs;
+    // a live comment proves the person is in chat right now; past (history)
+    // comments do not, so they are not added to the current-participants list
+    if(!opts.history && !ircPresent[loginKey]) ircPresent[loginKey]=tsMs;
+    var firstFlags=checkFirst(login, tsMs);
+    // Twitch's own data is authoritative for live comments: Twitch attaches
+    // a first-msg tag to every PRIVMSG — "1" when it is that user's
+    // first-ever message in this channel, "0" when it is not. When the tag
+    // is present, trust it over the local record in BOTH directions: a "0"
+    // cancels a ★ 初コメ judgement that came only from this browser's
+    // local record (e.g. a regular viewer opening a fresh browser). The
+    // local record is only a fallback for when the first-msg tag cannot
+    // be obtained at all.
+    // (checkFirst above has already recorded the user locally, so later
+    // comments stay consistent.)
+    var fmTag=tags["first-msg"];
+    if(fmTag==="1"){
+      firstFlags={ firstToday:true, firstEver:true };
+    } else if(fmTag==="0"){
+      firstFlags={ firstToday:firstFlags.firstToday, firstEver:false };
+    }
+    // record this comment for the user card (before filters, like the count,
+    // so the card lists everything the person said in this stream)
+    var urec=userRecords[loginKey];
+    if(!urec){
+      urec=userRecords[loginKey]={ name:name, color:tags.color||"", firstToday:firstFlags.firstToday, firstEver:firstFlags.firstEver, comments:[] };
+    }
+    urec.name=name; if(tags.color) urec.color=tags.color;
+    // keep the user card in sync with the authoritative tag too. A
+    // first-msg=1 comment proves their channel-first comment happened in
+    // this session, so mark it confirmed; a first-msg=0 comment cancels a
+    // firstEver that came only from the local-record fallback (e.g. the
+    // record was created from a past comment that carried no tag), but
+    // must not erase a confirmed one — every later comment of a genuine
+    // first-timer also carries first-msg=0.
+    if(fmTag==="1"){ urec.firstEver=true; urec.firstToday=true; urec.everConfirmed=true; }
+    else if(fmTag==="0" && !urec.everConfirmed){ urec.firstEver=false; }
+    urec.comments.push({ ts:tsMs, text:text });
+    if(urec.comments.length>300) urec.comments.shift();
+    // count-only pass (older history): the bookkeeping above — per-user
+    // count, user-card record, first-comment record, 10-min active — is
+    // all that runs. Nothing is drawn, no sound plays, no translation.
+    if(opts.countOnly) return;
+    // filters
+    var f=filterInput.value.trim().toLowerCase();
+    if(f && text.toLowerCase().indexOf(f)===-1 && name.toLowerCase().indexOf(f)===-1) return;
+    var ng=ngInput.value.trim().toLowerCase();
+    if(ng && text.toLowerCase().indexOf(ng)!==-1) return;
+
+    // channel point redemption: a PRIVMSG carrying a custom-reward-id
+    // tag is a redemption, not an ordinary comment, so it is shown as
+    // its own event row in the chat (with its own sound when live).
+    // The bookkeeping above (count, user card, first flags) has already
+    // run, exactly as for a normal comment.
+    if(tags["custom-reward-id"]){
+      var rNear=isNearBottom();
+      var rli=document.createElement("li"); rli.className="notice redeem";
+      rli.dataset.user=loginKey;
+      if(userBgColors[loginKey]) rli.style.background=userBgColors[loginKey];
+      var rl=document.createElement("span"); rl.className="nlabel"; rl.textContent="チャンネルポイント引き換え";
+      rli.appendChild(rl);
+      // Show WHICH reward was redeemed, by name: the message only
+      // carries the reward ID, so the name comes from the reward list
+      // fetched on connect (loadRewardTitles). The span keeps the ID
+      // so the row can be rewritten once that list arrives; rewards
+      // not in the list (e.g. Twitch's built-in ones) get the generic
+      // fallback label from rewardLabelFor().
+      rli.appendChild(document.createTextNode(name+" さんが "));
+      var rName=document.createElement("span"); rName.className="redeem-name";
+      rName.dataset.rewardId=tags["custom-reward-id"];
+      rName.textContent=rewardLabelFor(tags["custom-reward-id"]);
+      rli.appendChild(rName);
+      rli.appendChild(document.createTextNode(" を引き換えました"+(text ? "：「"+text+"」" : "")));
+      chatEl.appendChild(rli);
+      msgCount++; msgCountEl.textContent=msgCount;
+      if(!opts.history) playKindSound("redeem", false);
+      afterAppend(rNear);
+      return;
+    }
+
+    // first-comment sound effect (live comments only; history is silent)
+    if(!opts.history) playFirstSound(firstFlags, tsMs);
+
+    var wasNear=isNearBottom();
+    var li=document.createElement("li"); li.className="msg"+(opts.history?" history":"");
+    if(tags.id) li.dataset.msgId=tags.id;
+    li.dataset.user=loginKey;
+    li.dataset.rawText=text;
+    if(firstFlags.firstEver) li.classList.add("first-ever");
+    else if(firstFlags.firstToday) li.classList.add("first-today");
+    // per-listener background colour chosen in the user card (if any)
+    if(userBgColors[loginKey]) li.style.background=userBgColors[loginKey];
+
+    // mention highlight: someone else's message mentioning the channel owner
+    // (or the logged-in user, when authenticated)
+    var lower=text.toLowerCase();
+    var me = isAuthed ? auth.user : channel;
+    if(me && loginKey!==me && lower.indexOf(me)!==-1){
+      li.classList.add("mention");
+    }
+    if(pickUser && loginKey===pickUser) li.classList.add("self-pick");
+    // a cheer (bits) comment gets a tinted row + a bits chip in the body
+    var bitsAmt=parseInt(tags.bits||"",10);
+    if(bitsAmt>0) li.classList.add("bits-cheer");
+
+    // --- build the cells, then place them in the current column order ---
+    var cells={};
+    var timeCell=document.createElement("div"); timeCell.className="cell cell-time"; timeCell.dataset.col="time";
+    timeCell.textContent=fmtTime(new Date(tsMs));
+    if(opts.history) timeCell.title="過去のコメント";
+    cells.time=timeCell;
+
+    // badges live in their own column, inside ONE square box (2x2, max 4)
+    var badgeCell=document.createElement("div"); badgeCell.className="cell cell-badge"; badgeCell.dataset.col="badge";
+    var badgeEls=[];
+    if(firstFlags.firstEver){
+      var fb1=document.createElement("span"); fb1.className="first-badge ever";
+      fb1.dataset.firstKind="ever";
+      if(badgeShow["first-ever"]===false) fb1.style.display="none";
+      fb1.title="初コメ：このチャンネルで初めてのコメントです";
+      var fb1s=document.createElement("span"); fb1s.className="fb-sym"; fb1s.textContent="★";
+      var fb1b=document.createElement("span"); fb1b.className="fb-sub"; fb1b.textContent="初コメ";
+      fb1.appendChild(fb1s); fb1.appendChild(fb1b); badgeEls.push(fb1);
+    } else if(firstFlags.firstToday){
+      var fb2=document.createElement("span"); fb2.className="first-badge today";
+      fb2.dataset.firstKind="today";
+      if(badgeShow["first-today"]===false) fb2.style.display="none";
+      fb2.title="今日初：その日初めてのコメントです";
+      var fb2s=document.createElement("span"); fb2s.className="fb-sym"; fb2s.textContent="今";
+      var fb2b=document.createElement("span"); fb2b.className="fb-sub"; fb2b.textContent="今日初";
+      fb2.appendChild(fb2s); fb2.appendChild(fb2b); badgeEls.push(fb2);
+    }
+    if(tags.badges){
+      tags.badges.split(",").forEach(function(b){
+        var bp=b.split("/"); var key=bp[0]; var ver=bp[1]||"";
+        var def=BADGE_LABEL[key];
+        if(!def) return;
+        var s=document.createElement("span"); s.className="badge "+def[1];
+        s.title=def[0];
+        s.dataset.badgeSet=key; s.dataset.badgeVer=ver;
+        if(badgeShow[key]===false) s.style.display="none";
+        var artUrl=badgeImageFor(key, ver);
+        if(artUrl){
+          s.classList.add("has-img");
+          var bim=document.createElement("img"); bim.className="badge-img";
+          bim.src=artUrl; bim.alt=def[0]; bim.loading="lazy";
+          s.appendChild(bim);
+        } else {
+          var sym=document.createElement("span"); sym.className="b-sym"; sym.textContent=def[2]||def[0];
+          var sub=document.createElement("span"); sub.className="b-sub"; sub.textContent=def[3]||"";
+          s.appendChild(sym); if(def[3]) s.appendChild(sub);
+        }
+        badgeEls.push(s);
+      });
+    }
+    // only tiles that are actually shown count toward the 4 in the box
+    var visibleBadgeEls=badgeEls.filter(function(el){ return el.style.display!=="none"; });
+    // The box is ALWAYS rendered — even when the person has no badges —
+    // at the same place for everyone, so the frame size never differs
+    // from person to person. Its height is ALWAYS one comment line:
+    // 0-2 tiles sit in one row at full size, 3-4 tiles shrink and fit
+    // 2x2 inside that same height (see .badge-box.rows-2 in the CSS),
+    // so badges never add blank space under the comment.
+    var badgeBox=document.createElement("div");
+    badgeBox.className="badge-box"+(visibleBadgeEls.length>2 ? " rows-2" : " rows-1");
+    var shownBadges=visibleBadgeEls.slice(0,4);
+    if(visibleBadgeEls.length>4){
+      shownBadges=visibleBadgeEls.slice(0,3);
+      var more=document.createElement("span"); more.className="badge-more";
+      more.textContent="+"+(visibleBadgeEls.length-3);
+      more.title="他に "+(visibleBadgeEls.length-3)+" 個のバッジがあります";
+      shownBadges.push(more);
+      badgeBox.title=visibleBadgeEls.map(function(el){ return el.title||""; }).filter(Boolean).join(" / ");
+    }
+    shownBadges.forEach(function(el){ badgeBox.appendChild(el); });
+    badgeCell.appendChild(badgeBox);
+    cells.badge=badgeCell;
+
+    // listener's own profile icon (avatar they set on Twitch)
+    var iconCell=document.createElement("div"); iconCell.className="cell cell-icon"; iconCell.dataset.col="icon";
+    iconCell.appendChild(avatarNode(loginKey, name));
+    ensureAvatar(loginKey, name);
+    cells.icon=iconCell;
+
+    var nameCell=document.createElement("div"); nameCell.className="cell cell-name"; nameCell.dataset.col="name";
+    var nameEl=document.createElement("span"); nameEl.className="name";
+    nameEl.style.color=tags.color||colorFor(login);
+    nameEl.textContent=name;
+    nameEl.title="タップでユーザーカードを開く／この配信で "+myCount+" 回目のコメント";
+    nameEl.addEventListener("click", function(){ openUserCard(loginKey); });
+    nameCell.appendChild(nameEl);
+    cells.name=nameCell;
+
+    var countCell=document.createElement("div"); countCell.className="cell cell-count"; countCell.dataset.col="count";
+    countCell.title=name+" さんのこの配信でのコメント回数";
+    var cb=document.createElement("b"); cb.textContent=myCount; countCell.appendChild(cb);
+    countCell.appendChild(document.createTextNode("回"));
+    cells.count=countCell;
+
+    var bodyCell=document.createElement("div"); bodyCell.className="cell cell-body"; bodyCell.dataset.col="body";
+    if(bitsAmt>0){
+      var chip=document.createElement("span"); chip.className="bits-chip";
+      chip.textContent="💎 "+bitsAmt+" Bits";
+      chip.title=name+" さんが "+bitsAmt+" Bits のビッツを送りました";
+      bodyCell.appendChild(chip);
+    }
+    var body=document.createElement("span"); body.className="body";
+    body.appendChild(renderMessageWithEmotes(text, tags.emotes));
+    bodyCell.appendChild(body);
+    // per-message delete (authenticated connections only; CSS hides it otherwise)
+    if(tags.id){
+      var del=document.createElement("button");
+      del.type="button"; del.className="del-btn"; del.textContent="削除";
+      del.title="このコメントを削除（自分のチャンネル／モデ権限が必要）";
+      del.addEventListener("click", function(){
+        sendChatCommand("/delete "+tags.id);
+      });
+      bodyCell.appendChild(del);
+    }
+    cells.body=bodyCell;
+
+    colOrder.forEach(function(id){ if(cells[id]) li.appendChild(cells[id]); });
+
+    chatEl.appendChild(li);
+    msgCount++; msgCountEl.textContent=msgCount;
+    afterAppend(wasNear);
+    if(!opts.history && bitsAmt>0) playKindSound("bits", false);
+    maybeTranslate(text, bodyCell);
+  }
+
+  /* ---------- connection ---------- */
+  function startElapsed(){
+    stopElapsed(); connectedAt=Date.now();
+    timerId=setInterval(function(){
+      var s=Math.floor((Date.now()-connectedAt)/1000);
+      var mm=Math.floor(s/60), ss=s%60, hh=Math.floor(mm/60);
+      elapsedEl.textContent=(hh>0?hh+":":"")+(mm%60<10&&hh>0?"0":"")+ (hh>0?mm%60:mm) +":"+(ss<10?"0":"")+ss;
+    },1000);
+    elapsedEl.textContent="0:00";
+  }
+  function stopElapsed(){ if(timerId){clearInterval(timerId); timerId=null;} }
+
+  /* ---------- past comments (history) on connect ---------- */
+  // Twitch IRC itself sends no history, so recent comments are fetched from
+  // the public recent-messages service (robotty) which archives recent chat.
+  function loadHistory(){
+    if(historyLoading || !channel) return;
+    historyLoading=true;
+    addSystem("過去のコメントを取得中…");
+    fetch("https://recent-messages.robotty.de/api/v2/recent-messages/"+encodeURIComponent(channel)+"?limit=200&hide_moderation_messages=true")
+      .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+      .then(function(j){
+        historyLoading=false;
+        var raw=(j && j.messages) || [];
+        var msgs=[];
+        raw.forEach(function(line){
+          try{ var pm=parseLine(line); if(pm.command==="PRIVMSG") msgs.push(pm); }catch(e){}
+        });
+        if(!msgs.length){ addSystem("過去のコメントはありませんでした（ここからのコメントを表示します）"); return; }
+        // Count EVERY fetched past comment (per-user counts and the user
+        // card include them all), but only draw the most recent 30 rows
+        // so the chat does not flood on connect. The older ones go
+        // through addChat in count-only mode: same bookkeeping, no DOM.
+        var shown=msgs.slice(-30);
+        var counted=msgs.slice(0, msgs.length-shown.length);
+        counted.forEach(function(pm){ addChat(pm, {history:true, countOnly:true}); });
+        addHistorySep("過去のコメント "+shown.length+"件（回数は取得した過去分も含めて集計）");
+        shown.forEach(function(pm){ addChat(pm, {history:true}); });
+        addHistorySep("ここから新しいコメント");
+      })
+      .catch(function(){
+        historyLoading=false;
+        addSystem("過去のコメントは取得できませんでした（ここからのコメントを表示します）", true);
+      });
+  }
+
+  /* ---------- viewer count (同接) ---------- */
+  // Twitch's Viewer Count is "the number of people watching the live
+  // video at one time" — signed in or not; people connected to chat
+  // only, and chat bots, do NOT count (per Twitch's own help article).
+  // The closest a third-party page can get to the red number shown on
+  // twitch.tv is the value Twitch's own website reads for that very
+  // display, so the primary source is the same public GraphQL value
+  // (user.stream.viewersCount) — no login needed, and fresher than
+  // third-party caches. When logged in with a Client ID, the official
+  // Helix viewer_count is used first. decapi (a third-party cache that
+  // can lag minutes behind) is only the last resort. Twitch says a
+  // start/stop can take up to a few minutes to be reflected, so no
+  // source can match the on-page number at every single second.
+  function showViewerCount(n){ viewerCountEl.textContent=n.toLocaleString("ja-JP")+"人"; }
+  function fetchViewerGql(){
+    return gqlFetch("query($login:String!){ user(login:$login){ stream { viewersCount } } }", { login:channel })
+      .then(function(j){
+        var u=j && j.data && j.data.user;
+        if(!u) throw new Error("no user");
+        if(!u.stream) return "offline";
+        if(typeof u.stream.viewersCount!=="number") throw new Error("no count");
+        return u.stream.viewersCount;
+      });
+  }
+  function fetchViewerViaGql(){
+    fetchViewerGql().then(function(v){
+      if(v==="offline") viewerCountEl.textContent="オフライン";
+      else showViewerCount(v);
+    }).catch(function(){ fetchViewerFallback(); });
+  }
+  function fetchViewerFallback(){
+    // Public proxy that returns the live viewer count as plain text.
+    // It caches its answers, so it can lag behind twitch.tv.
+    fetch("https://decapi.me/twitch/viewercount/"+encodeURIComponent(channel))
+      .then(function(r){ return r.text(); })
+      .then(function(t){
+        t=(t||"").trim();
+        var n=parseInt(t.replace(/,/g,""),10);
+        if(!isNaN(n) && /^\d/.test(t)){ showViewerCount(n); }
+        else if(/offline|not live/i.test(t)){ viewerCountEl.textContent="オフライン"; }
+        else throw new Error("unexpected");
+      })
+      .catch(function(){ viewerCountEl.textContent="—"; });
+  }
+  function fetchViewerCount(){
+    if(!channel) return;
+    readAuthInputs();
+    if(auth.clientId && auth.token){
+      helix("/streams?user_login="+encodeURIComponent(channel))
+        .then(function(j){
+          var d=j.data && j.data[0];
+          if(d && typeof d.viewer_count==="number") showViewerCount(d.viewer_count);
+          else if(j.data) viewerCountEl.textContent="オフライン";
+          else fetchViewerViaGql();
+        })
+        .catch(function(){ fetchViewerViaGql(); });
+    } else {
+      fetchViewerViaGql();
+    }
+  }
+  function startViewerPolling(){
+    stopViewerPolling();
+    fetchViewerCount();
+    viewerTimer=setInterval(fetchViewerCount, 30000);
+  }
+  function stopViewerPolling(){
+    if(viewerTimer){ clearInterval(viewerTimer); viewerTimer=null; }
+  }
+
+  /* ---------- archive view count (視聴回数), watched live ---------- */
+  // The view count shown on an archive is not created when the stream
+  // ends: Twitch creates the archive video seconds after the stream
+  // starts, and its viewCount is already counting while the stream is
+  // live. So the number that will appear on the archive can be read
+  // during the broadcast itself, from the same public GraphQL data the
+  // badge artwork uses (no login needed). Twitch updates that counter
+  // in batches, so it climbs in steps and lags behind the actual
+  // viewing (verified live: it can sit still for minutes, then jump);
+  // it also keeps growing from archive plays after the stream ends.
+  // The newest ARCHIVE video counts as this broadcast's archive only
+  // when it was created within 3 minutes of the stream's start —
+  // otherwise it is an older broadcast (or VOD storage is off) and
+  // there is no live count to show.
+  var viewsTimer=null;
+  function fetchViewTotal(){
+    if(!channel || !viewTotalEl) return;
+    gqlFetch("query($login:String!){ user(login:$login){ stream { createdAt } videos(first:1, type:ARCHIVE, sort:TIME){ edges { node { viewCount createdAt } } } } }", { login:channel })
+      .then(function(j){
+        var u=j && j.data && j.data.user;
+        if(!u) throw new Error("no user");
+        if(!u.stream){ viewTotalEl.textContent="オフライン"; return; }
+        var edges=(u.videos && u.videos.edges) || [];
+        var node=edges.length ? edges[0].node : null;
+        var sMs=Date.parse(u.stream.createdAt||"");
+        var vMs=node ? Date.parse(node.createdAt||"") : NaN;
+        if(node && typeof node.viewCount==="number" && !isNaN(sMs) && !isNaN(vMs) && Math.abs(vMs-sMs)<=180000){
+          viewTotalEl.textContent=node.viewCount.toLocaleString("ja-JP")+"回";
+        } else {
+          viewTotalEl.textContent="—";
+        }
+      })
+      .catch(function(){ /* keep the last shown value on a transient failure */ });
+  }
+  function startViewsPolling(){
+    stopViewsPolling();
+    fetchViewTotal();
+    viewsTimer=setInterval(fetchViewTotal, 60000);
+  }
+  function stopViewsPolling(){
+    if(viewsTimer){ clearInterval(viewsTimer); viewsTimer=null; }
+  }
+
+  function connect(){
+    var ch=parseChannel(channelInput.value);
+    if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
+    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); if(viewerCountEl) viewerCountEl.textContent="—"; if(viewTotalEl) viewTotalEl.textContent="—"; }
+    channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
+    readAuthInputs();
+    var wantAuth = !!(auth.user && auth.token);
+    if((auth.user && !auth.token) || (!auth.user && auth.token)){
+      setStatus("err","ログインにはユーザー名とトークンの両方が必要です（匿名で見る場合は両方空に）");
+      openAuthPanel();
+      return;
+    }
+    disconnect(true);
+    setStatus("busy","接続中… #"+ch+(wantAuth?"（ログイン中）":""));
+    connectBtn.disabled=true;
+
+    var nick, pass;
+    if(wantAuth){ nick=auth.user; pass="oauth:"+auth.token; }
+    else{ nick="justinfan"+Math.floor(10000+Math.random()*89999); pass="SCHMOOPIIE"; }
+    isAuthed=wantAuth;
+    try{ ws=new WebSocket("wss://irc-ws.chat.twitch.tv:443"); }
+    catch(e){ setStatus("err","接続できませんでした"); connectBtn.disabled=false; isAuthed=false; return; }
+
+    ws.onopen=function(){
+      ws.send("CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership");
+      ws.send("PASS "+pass);
+      ws.send("NICK "+nick);
+      ws.send("JOIN #"+ch);
+    };
+    ws.onmessage=function(ev){
+      var lines=String(ev.data).split("\r\n");
+      lines.forEach(function(line){ if(line) handleLine(line); });
+    };
+    ws.onerror=function(){ setStatus("err","接続エラーが発生しました"); };
+    ws.onclose=function(){
+      ws=null; stopElapsed(); stopViewerPolling(); stopViewsPolling(); isAuthed=false; updateAuthUI();
+      connectBtn.disabled=false;
+      if(manualDisconnect){ disconnectBtn.disabled=true; setStatus("","切断しました"); return; }
+      disconnectBtn.disabled=false; // cancels the pending auto-reconnect
+      setStatus("busy","切断されました。再接続します…");
+      addSystem("接続が切れました。自動で再接続します。", true);
+      reconnectTimer=setTimeout(function(){ if(!manualDisconnect) connect(); }, reconnectDelay);
+      reconnectDelay=Math.min(reconnectDelay*2, 30000);
+    };
+  }
+  function disconnect(silent){
+    if(reconnectTimer){ clearTimeout(reconnectTimer); reconnectTimer=null; }
+    if(ws){
+      try{ ws.onclose=null; ws.close(); }catch(e){}
+      ws=null;
+    }
+    stopElapsed(); stopViewerPolling(); stopViewsPolling();
+    if(!silent){
+      manualDisconnect=true; isAuthed=false; updateAuthUI();
+      if(viewerCountEl) viewerCountEl.textContent="—";
+      if(viewTotalEl) viewTotalEl.textContent="—";
+      setStatus("","未接続"); connectBtn.disabled=false; disconnectBtn.disabled=true;
+      addSystem("切断しました");
+    }
+  }
+  function handleLine(line){
+    if(line.indexOf("PING")===0){ if(ws) ws.send("PONG :tmi.twitch.tv"); return; }
+    var m=parseLine(line);
+    switch(m.command){
+      case "001":
+        setStatus("on","接続中 #"+channel+(isAuthed?"（@"+auth.user+"）":""));
+        connectBtn.disabled=true; disconnectBtn.disabled=false;
+        reconnectDelay=2000; startElapsed();
+        emptyState.style.display="none";
+        updateAuthUI();
+        addSystem("#"+channel+" のチャットに接続しました"+(isAuthed?"（"+auth.user+" としてログイン中）":"（匿名）"));
+        loadHistory();
+        startViewerPolling();
+        startViewsPolling();
+        loadBadgeArt();
+        loadRewardTitles();
+        break;
+      case "PRIVMSG":
+        if(paused){ pending.push(m); if(pending.length>500) pending.shift(); }
+        else addChat(m);
+        break;
+      case "USERNOTICE": {
+        var sys=(m.tags["system-msg"]||"").trim();
+        var id=m.tags["msg-id"]||"";
+        var label="通知";
+        var evKind="";
+        if(id==="sub"){ label="サブスク"; evKind="sub"; }
+        else if(id==="resub"){ label="サブスク更新"; evKind="sub"; }
+        else if(id==="subgift"||id==="submysterygift"){ label="サブギフト"; evKind="gift"; }
+        else if(id==="raid") label="レイド";
+        else if(id==="viewermilestone"){
+          // a watch streak shared by the viewer arrives as its own
+          // milestone notice (category watch-streak, value = how many
+          // consecutive streams they have watched)
+          if(m.tags["msg-param-category"]==="watch-streak"){ label="連続視聴"; evKind="streak"; }
+          else label="視聴マイルストーン";
+        }
+        else if(id==="ritual") label="参加";
+        else if(id==="announcement") label="お知らせ";
+        var extra=m.params[m.params.length-1]||"";
+        var noticeShown=noticeChk.checked;
+        // Always show the numbers, read from the USERNOTICE tags
+        // themselves (the system-msg sentence alone does not reliably
+        // carry them in a readable form): tier and cumulative months
+        // for sub / resub, gift count and tier for gifts, viewer count
+        // for raids. Bits amounts are shown as a chip on the cheer
+        // comment itself, and streak months get their own row below.
+        var tierRaw=m.tags["msg-param-tier"]||m.tags["msg-param-sub-plan"]||"";
+        var tierText="";
+        if(/prime/i.test(tierRaw)) tierText="Prime";
+        else if(parseInt(tierRaw,10)>=3000) tierText="ティア3";
+        else if(parseInt(tierRaw,10)>=2000) tierText="ティア2";
+        else if(parseInt(tierRaw,10)>=1000) tierText="ティア1";
+        var detailParts=[];
+        if(tierText) detailParts.push(tierText);
+        if(id==="sub"||id==="resub"){
+          var cumMonths=parseInt(m.tags["msg-param-cumulative-months"]||"",10);
+          if(cumMonths>0) detailParts.push("累計 "+cumMonths+" ヶ月");
+          var paidMonths=parseInt(m.tags["msg-param-months"]||"",10);
+          if(paidMonths>1) detailParts.push(paidMonths+" ヶ月分");
+        }
+        else if(id==="subgift"){
+          var recip=m.tags["msg-param-recipient-display-name"]||m.tags["msg-param-recipient-user-name"]||"";
+          if(recip) detailParts.push(recip+" さんへ");
+          var giftMonths=parseInt(m.tags["msg-param-gift-months"]||"",10);
+          if(giftMonths>1) detailParts.push(giftMonths+" ヶ月分");
+          var senderCount1=parseInt(m.tags["msg-param-sender-count"]||"",10);
+          if(senderCount1>0) detailParts.push("ギフト累計 "+senderCount1+" 個");
+        }
+        else if(id==="submysterygift"){
+          var massCount=parseInt(m.tags["msg-param-mass-gift-count"]||"",10);
+          if(massCount>0) detailParts.push(massCount+" 人分をまとめてギフト");
+          var senderCount2=parseInt(m.tags["msg-param-sender-count"]||"",10);
+          if(senderCount2>0) detailParts.push("ギフト累計 "+senderCount2+" 個");
+        }
+        else if(id==="raid"){
+          var raidViewers=parseInt(m.tags["msg-param-viewerCount"]||"",10);
+          if(raidViewers>0) detailParts.push(raidViewers.toLocaleString("ja-JP")+" 人でレイド");
+        }
+        else if(id==="viewermilestone" && m.tags["msg-param-category"]==="watch-streak"){
+          var streakValue=parseInt(m.tags["msg-param-value"]||"",10);
+          if(streakValue>0) detailParts.push("連続 "+streakValue+" 回視聴");
+        }
+        var detailText=detailParts.length ? "（"+detailParts.join("・")+"）" : "";
+        var noticeText=sys+(extra&&extra!==sys?" ― "+extra:"");
+        if(!noticeText){
+          var whoFallback=m.tags["display-name"]||nickFromPrefix(m.prefix);
+          noticeText=(whoFallback?whoFallback+" さん":"")+" "+label;
+        }
+        addNotice(label, noticeText+detailText);
+        if(noticeShown && evKind) playKindSound(evKind, false);
+        // watch streak: when a viewer shares their streak with a resub,
+        // Twitch sends it as the msg-param-streak-months tag. Show it
+        // as its own event row, with its own sound (slightly delayed
+        // so it does not clash with the resub sound above).
+        var streakMonths=parseInt(m.tags["msg-param-streak-months"]||"",10);
+        if(id==="resub" && noticeShown && streakMonths>0){
+          var streakWho=m.tags["display-name"]||nickFromPrefix(m.prefix);
+          addNotice("連続視聴", streakWho+" さんが連続 "+streakMonths+" ヶ月視聴中です（サブスク更新で送られました）");
+          setTimeout(function(){ playKindSound("streak", false); }, 650);
+        }
+        break;
+      }
+      case "CLEARCHAT": {
+        var target=m.tags["target-user"];
+        if(target){
+          addSystem(target+" さんがタイムアウト／BANされました");
+          if(m.tags["ban-duration"]===""||true){
+            Array.prototype.forEach.call(chatEl.querySelectorAll('.msg[data-user="'+target.toLowerCase()+'"]'), function(el){ el.style.opacity=".35"; });
+          }
+        } else { addSystem("チャットがクリアされました"); }
+        break;
+      }
+      case "CLEARMSG": {
+        var tid=m.tags["target-msg-id"];
+        if(tid){
+          var el=chatEl.querySelector('.msg[data-msg-id="'+tid+'"]');
+          if(el) el.style.opacity=".35";
+        }
+        break;
+      }
+      case "353": {
+        // NAMES reply right after joining: everyone already in chat.
+        // Seed the current-participants list (and stay start) with them.
+        var namesStr=m.params[m.params.length-1]||"";
+        var seedTs=connectedAt||Date.now();
+        namesStr.split(/\s+/).forEach(function(nm){
+          var clean=nm.replace(/^[@%+~&]+/,"").toLowerCase();
+          if(!clean) return;
+          if(!ircPresent[clean]) ircPresent[clean]=seedTs;
+          if(!joinedAt[clean]) joinedAt[clean]=seedTs;
+        });
+        break;
+      }
+      case "JOIN": {
+        var jn=nickFromPrefix(m.prefix), jk=jn.toLowerCase();
+        if(jk && !joinedAt[jk]) joinedAt[jk]=Date.now();
+        if(jk && !ircPresent[jk]) ircPresent[jk]=Date.now();
+        var jtext=jn+" さんが入室しました";
+        recordJoinPart("join", jtext);
+        if(joinChk.checked) addSystem(jtext);
+        break;
+      }
+      case "PART": {
+        var pn=nickFromPrefix(m.prefix), pk=pn.toLowerCase();
+        var stayed = (pk && joinedAt[pk]) ? fmtDuration(Date.now()-joinedAt[pk])
+          : (connectedAt ? fmtDuration(Date.now()-connectedAt) : null);
+        if(pk){ delete joinedAt[pk]; delete ircPresent[pk]; }
+        var ptext=pn+" さんが退室しました"+(stayed ? "（滞在時間: "+stayed+"）" : "");
+        recordJoinPart("part", ptext);
+        if(joinChk.checked) addSystem(ptext);
+        break;
+      }
+      case "NOTICE": {
+        var ntext=m.params[m.params.length-1]||"";
+        if(m.tags["msg-id"]==="msg_banned" || /Login authentication failed/i.test(ntext)){
+          addSystem("ログインに失敗しました。ユーザー名とトークン（chat:read / chat:edit の許可）を確認してください。", true);
+          if(isAuthed){ manualDisconnect=true; disconnect(true); isAuthed=false; updateAuthUI(); setStatus("err","ログイン失敗"); }
+        } else {
+          addSystem(ntext);
+        }
+        break;
+      }
+      case "RECONNECT":
+        addSystem("Twitch側から再接続が要求されました", true);
+        break;
+    }
+  }
+
+  /* ---------- auth (optional login) ---------- */
+  var SCOPES="chat:read chat:edit moderator:read:chatters moderator:manage:chat_messages moderator:manage:banned_users channel:manage:broadcast user:read:subscriptions";
+  function stripToken(t){ return (t||"").trim().replace(/^oauth:/i,""); }
+  /* ---------- login persistence (this browser only) ---------- */
+  var LS_KEY="twitchViewerLogin.v1";
+  function saveLogin(){
+    try{
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        user:(authUserEl.value||"").trim(),
+        token:stripToken(authTokenEl.value),
+        clientId:(authClientIdEl.value||"").trim(),
+        redirect:(authRedirectEl.value||"").trim(),
+        channel:(channelInput.value||"").trim()
+      }));
+    }catch(e){}
+  }
+  function loadLogin(){
+    try{
+      var j=JSON.parse(localStorage.getItem(LS_KEY)||"null");
+      return (j && typeof j==="object") ? j : null;
+    }catch(e){ return null; }
+  }
+  function clearLoginStore(){
+    try{ localStorage.removeItem(LS_KEY); }catch(e){}
+  }
+  function clearStoredToken(){
+    var j=loadLogin();
+    if(j){ j.token=""; try{ localStorage.setItem(LS_KEY, JSON.stringify(j)); }catch(e){} }
+  }
+  function readAuthInputs(){
+    auth.user=(authUserEl.value||"").trim().toLowerCase().replace(/^@/,"");
+    auth.token=stripToken(authTokenEl.value);
+    auth.clientId=(authClientIdEl.value||"").trim();
+  }
+  function setAuthMsg(text, kind){
+    authMsgEl.textContent=text||"";
+    authMsgEl.className=kind||"";
+  }
+  function updateAuthUI(){
+    readAuthInputs();
+    var hasCreds=!!(auth.user && auth.token);
+    document.body.classList.toggle("authed", isAuthed);
+    sendBarEl.classList.toggle("show", isAuthed && !!ws);
+    if(isAuthed) sendAsEl.textContent="@"+auth.user;
+    chattersBtn.disabled=false;
+    chattersBtn.title="チャット参加者を表示します。自分の配信では公式API（Helix）、それ以外はIRCで確認できた参加者を表示します";
+    authStateEl.textContent = isAuthed ? ("ログイン中: @"+auth.user)
+      : hasCreds ? "ログイン情報あり（接続時に使います）"
+      : "未ログイン（匿名で接続します）";
+    authStateEl.classList.toggle("ok", isAuthed || hasCreds);
+    updateModBar();
+  }
+  function updateModBar(){
+    var show = isAuthed && !!pickUser;
+    modBarEl.classList.toggle("show", show);
+    if(show) modTargetEl.textContent="@"+pickUser;
+  }
+  function sendChat(text){
+    if(!ws || !isAuthed || !channel) return false;
+    ws.send("PRIVMSG #"+channel+" :"+text);
+    return true;
+  }
+  function sendChatCommand(cmd){
+    if(!isAuthed){ addSystem("この操作にはログインが必要です（上の「ログイン（任意）」から設定してください）", true); openAuthPanel(); return; }
+    if(sendChat(cmd)) addSystem("コマンドを送信しました: "+cmd);
+    else addSystem("未接続のためコマンドを送れませんでした", true);
+  }
+  function validateToken(autoConnect){
+    readAuthInputs();
+    if(!auth.token){ setAuthMsg("トークンが入力されていません。","err"); return Promise.resolve(false); }
+    return fetch("https://id.twitch.tv/oauth2/validate", { headers:{ "Authorization":"OAuth "+auth.token } })
+      .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, j:j }; }); })
+      .then(function(res){
+        if(!res.ok || !res.j.login){
+          auth.validated=false; auth.userId="";
+          clearStoredToken();
+          setAuthMsg("トークンが無効です。期限切れか、コピーが途中で切れている可能性があります。①→②で取り直してください。","err");
+          return false;
+        }
+        auth.validated=true; auth.userId=res.j.user_id||"";
+        auth.user=res.j.login;
+        authUserEl.value=res.j.login;
+        // the validate response carries the app Client ID: fill it in so the
+        // user never has to type it for the chatters list / viewer count
+        if(res.j.client_id){
+          auth.clientId=res.j.client_id;
+          authClientIdEl.value=res.j.client_id;
+        }
+        var hrs = res.j.expires_in ? Math.floor(res.j.expires_in/3600) : 0;
+        setAuthMsg("トークンOK: @"+res.j.login+" として有効です。許可範囲: "+((res.j.scopes||[]).join(", ")||"なし")+(hrs?"／残り約"+hrs+"時間":"")+(autoConnect?"／そのままログイン接続します":""), "ok");
+        updateAuthUI();
+        saveLogin(); // remember for next time (this browser only)
+        loadBadgeArt(); // token/Client ID may only have become known now
+        if(autoConnect && !isAuthed) connect();
+        return true;
+      })
+      .catch(function(){
+        setAuthMsg("トークンの確認に失敗しました（通信エラー）。","err");
+        return false;
+      });
+  }
+  function helix(path){
+    return fetch("https://api.twitch.tv/helix"+path, {
+      headers:{ "Client-Id":auth.clientId, "Authorization":"Bearer "+auth.token }
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if(!r.ok) throw new Error((j && j.message) || ("HTTP "+r.status));
+        return j;
+      });
+    });
+  }
+  /* ---------- official badge artwork ---------- */
+  // Two ways to fill badgeArt; both end in applyBadgeArt():
+  //  - logged in (Client ID + token): Helix /chat/badges (this channel's
+  //    sets, which include the stream's own subscriber badge art, plus
+  //    the global sets).
+  //  - not logged in: Twitch's public web GraphQL endpoint, using the
+  //    public Client ID the Twitch website itself uses. It returns badge
+  //    image URLs for any channel without any login, so the official
+  //    artwork also shows for anonymous connections. If it fails, the
+  //    text tiles simply stay as they are.
+  function loadBadgeArt(){
+    readAuthInputs();
+    if(!channel) return;
+    if(auth.clientId && auth.token) loadBadgeArtHelix();
+    else loadBadgeArtPublic();
+  }
+  function loadBadgeArtHelix(){
+    if(badgeArtHelixChannel===channel) return;
+    badgeArtHelixChannel=channel;
+    var forChannel=channel;
+    helix("/users?login="+encodeURIComponent(forChannel)).then(function(j){
+      var u=j.data && j.data[0];
+      if(!u) throw new Error("no user");
+      return Promise.all([
+        helix("/chat/badges?broadcaster_id="+encodeURIComponent(u.id)),
+        helix("/chat/badges/global")
+      ]);
+    }).then(function(res){
+      if(forChannel!==channel) return; // channel changed while fetching
+      var map={};
+      // global sets first, then this channel's sets override them
+      [res[1], res[0]].forEach(function(r){
+        ((r && r.data) || []).forEach(function(set){
+          (set.versions||[]).forEach(function(v){
+            var url=v.image_url_2x || v.image_url_1x || "";
+            if(url) map[set.set_id+"/"+v.id]=url;
+          });
+        });
+      });
+      badgeArt=map;
+      applyBadgeArt();
+    }).catch(function(){
+      if(badgeArtHelixChannel===forChannel) badgeArtHelixChannel=""; // allow a later retry
+      loadBadgeArtPublic(); // fall back to the no-login route
+    });
+  }
+  // The public Client ID the Twitch website itself sends with its
+  // GraphQL requests; badge data is public (it is what paints the
+  // badges on twitch.tv for logged-out visitors too).
+  var TWITCH_WEB_CLIENT_ID="kimne78kx3ncx6brgo4mv6wki5h1ko";
+  function gqlFetch(query, variables){
+    return fetch("https://gql.twitch.tv/gql", {
+      method:"POST",
+      headers:{ "Client-Id":TWITCH_WEB_CLIENT_ID, "Content-Type":"application/json" },
+      body:JSON.stringify({ query:query, variables:variables||{} })
+    }).then(function(r){
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return r.json();
+    });
+  }
+  function loadBadgeArtPublic(){
+    if(!channel) return;
+    if(badgeArtPublicChannel===channel) return;
+    badgeArtPublicChannel=channel;
+    var forChannel=channel;
+    var globalP=gqlFetch("{ badges { setID version imageURL(size: DOUBLE) } }")
+      .then(function(j){ return (j && j.data && j.data.badges) || []; })
+      .catch(function(){ return []; });
+    var chanP=gqlFetch("query($login:String!){ user(login:$login){ broadcastBadges { setID version imageURL(size: DOUBLE) } } }", { login:forChannel })
+      .then(function(j){ return (j && j.data && j.data.user && j.data.user.broadcastBadges) || []; })
+      .catch(function(){ return []; });
+    Promise.all([globalP, chanP]).then(function(res){
+      if(forChannel!==channel) return; // channel changed while fetching
+      if(!res[0].length && !res[1].length){
+        if(badgeArtPublicChannel===forChannel) badgeArtPublicChannel=""; // allow a later retry
+        return;
+      }
+      var map={};
+      // global sets first, then this channel's sets override them
+      [res[0], res[1]].forEach(function(list){
+        list.forEach(function(b){
+          if(b && b.setID && b.imageURL) map[b.setID+"/"+b.version]=b.imageURL;
+        });
+      });
+      // keep anything the Helix route already provided for this channel
+      for(var k in badgeArt) map[k]=badgeArt[k];
+      badgeArt=map;
+      applyBadgeArt();
+    });
+  }
+  /* ---------- chatters list: works for any channel, with stay time ---------- */
+  // The Helix /chat/chatters endpoint only answers when the logged-in user
+  // is the broadcaster or a moderator of that channel, so for anyone else's
+  // stream it always fails. When Helix is unavailable the list is built from
+  // this viewer's own anonymous IRC tracking instead: the people confirmed
+  // present via JOIN / NAMES / live comments, minus those who PARTed
+  // (ircPresent / joinedAt, kept up to date in handleLine and addChat).
+  // The old public chatters list endpoint was shut down (404), so it is
+  // no longer used anywhere.
+  var chattersStayTimer=null;
+  function stayInfoFor(loginKey){
+    var key=(loginKey||"").toLowerCase();
+    var start=joinedAt[key]||0;
+    var approx=false;
+    if(!start){
+      var rec=userRecords[key];
+      if(rec && rec.comments && rec.comments.length) start=rec.comments[0].ts;
+    }
+    if(!start && connectedAt){ start=connectedAt; approx=true; }
+    if(!start) return { text:"—", title:"入室時刻が記録されていません" };
+    var dur=fmtDuration(Date.now()-start);
+    return approx
+      ? { text:dur+"以上", title:"接続した時点ですでにいたため、少なくともこの時間は滞在しています" }
+      : { text:dur, title:"入室（または初コメント）からの滞在時間" };
+  }
+  function updateChattersStay(){
+    Array.prototype.forEach.call(chattersListEl.querySelectorAll("li[data-login]"), function(li){
+      var stay=li.querySelector(".stay");
+      if(!stay) return;
+      var info=stayInfoFor(li.dataset.login);
+      stay.textContent="滞在 "+info.text;
+      stay.title=info.title;
+    });
+  }
+  function startChattersStayTimer(){
+    if(chattersStayTimer) clearInterval(chattersStayTimer);
+    chattersStayTimer=setInterval(function(){
+      if(!chattersPanel.classList.contains("show")){
+        clearInterval(chattersStayTimer); chattersStayTimer=null; return;
+      }
+      updateChattersStay();
+    }, 30000);
+  }
+  function renderChatters(items, source, note){
+    chattersCountEl.textContent="（"+items.length+"人）";
+    if(note){
+      chattersMsgEl.textContent=note;
+    } else if(source==="helix"){
+      chattersMsgEl.textContent = items.length
+        ? "公式API（Helix）で取得しました。名前の横は滞在時間です。"
+        : "公式API（Helix）で取得しましたが、参加者は0人でした。";
+    } else if(items.length){
+      chattersMsgEl.textContent="公式APIが使えないため、接続中のIRCで確認できた参加者を表示しています（入室・コメントで確認できた人だけです。見ているだけの人は含まれません）。名前の横は滞在時間です。";
+    } else {
+      chattersMsgEl.textContent="まだIRCで確認できた参加者がいません。接続したあと、入室やコメントがあるとここに表示されます。";
+    }
+    chattersMsgEl.className="";
+    chattersListEl.innerHTML="";
+    items.forEach(function(item){
+      var li=document.createElement("li");
+      li.dataset.login=item.login;
+      var av=avatarNode(item.login, item.name||item.login);
+      av.style.width="28px"; av.style.height="28px"; av.style.fontSize="12px";
+      li.appendChild(av);
+      ensureAvatar(item.login, item.name||item.login);
+      var nameSpan=document.createElement("span");
+      nameSpan.className="chatter-name";
+      nameSpan.textContent=item.name||item.login;
+      var rec=userRecords[item.login];
+      if(rec && rec.color) nameSpan.style.color=rec.color;
+      if(rec){
+        nameSpan.title="タップでユーザーカードを開く";
+        nameSpan.style.cursor="pointer";
+        nameSpan.addEventListener("click", function(){ openUserCard(item.login); });
+      }
+      li.appendChild(nameSpan);
+      if(item.role){
+        var r=document.createElement("span"); r.className="role"; r.textContent=item.role; li.appendChild(r);
+      }
+      var stay=document.createElement("span");
+      stay.className="stay";
+      var info=stayInfoFor(item.login);
+      stay.textContent="滞在 "+info.text;
+      stay.title=info.title;
+      li.appendChild(stay);
+      chattersListEl.appendChild(li);
+    });
+    startChattersStayTimer();
+  }
+  // Build the participants list from this viewer's own IRC tracking:
+  // everyone confirmed present via JOIN / NAMES / a live comment and not
+  // yet PARTed. No external list is fetched.
+  function buildChattersFromIRC(target){
+    var seen={}, items=[];
+    function push(lk, ts){
+      lk=(lk||"").toLowerCase();
+      if(!lk || seen[lk]) return;
+      seen[lk]=true;
+      var rec=userRecords[lk];
+      items.push({
+        login:lk,
+        name:(rec && rec.name) || lk,
+        role: lk===target ? "配信者" : "",
+        joinedTs: ts || joinedAt[lk] || 0
+      });
+    }
+    Object.keys(ircPresent).forEach(function(lk){ push(lk, ircPresent[lk]); });
+    items.sort(function(a,b){
+      var ra=a.login===target?0:1, rb=b.login===target?0:1;
+      if(ra!==rb) return ra-rb;
+      if(a.joinedTs!==b.joinedTs) return a.joinedTs-b.joinedTs; // longest stay first
+      return a.login<b.login ? -1 : (a.login>b.login ? 1 : 0);
+    });
+    return items;
+  }
+  function fetchChattersHelix(target){
+    var modIdP = auth.userId ? Promise.resolve(auth.userId)
+      : validateToken().then(function(ok){ if(!ok) throw new Error("トークンが無効です"); return auth.userId; });
+    return modIdP.then(function(modId){
+      if(!modId) throw new Error("自分のユーザーIDが分かりませんでした");
+      return helix("/users?login="+encodeURIComponent(target)).then(function(j){
+        var u=j.data && j.data[0];
+        if(!u) throw new Error("チャンネルが見つかりませんでした");
+        return { broadcasterId:u.id, modId:modId };
+      });
+    }).then(function(ids){
+      var all=[], cursor="";
+      function page(){
+        var q="/chat/chatters?broadcaster_id="+ids.broadcasterId+"&moderator_id="+ids.modId+"&first=1000"+(cursor?"&after="+encodeURIComponent(cursor):"");
+        return helix(q).then(function(j){
+          (j.data||[]).forEach(function(c){ all.push(c); });
+          cursor = j.pagination && j.pagination.cursor;
+          if(cursor) return page();
+          return all;
+        });
+      }
+      return page();
+    }).then(function(all){
+      return all.map(function(c){
+        return {
+          login:(c.user_login||"").toLowerCase(),
+          name:c.user_name||c.user_login||"",
+          role: c.is_broadcaster ? "配信者" : c.is_moderator ? "MOD" : c.is_vip ? "VIP" : ""
+        };
+      }).filter(function(it){ return !!it.login; });
+    });
+  }
+  function fetchChatters(){
+    readAuthInputs();
+    var target = channel || parseChannel(channelInput.value);
+    chattersPanel.classList.add("show");
+    chattersListEl.innerHTML=""; chattersCountEl.textContent="";
+    if(!target){
+      chattersMsgEl.textContent="先にチャンネル名を入力してください。";
+      chattersMsgEl.className="err"; return;
+    }
+    // Prefer the official Helix list when it can be used (own channel, or a
+    // channel where the logged-in user is a moderator). Otherwise fall back
+    // to the participants this viewer has tracked over its IRC connection.
+    var hasHelix = !!(auth.clientId && auth.token);
+    var showIRC=function(){
+      if(target!==channel){
+        renderChatters([], "irc", channel
+          ? "IRCで確認できた参加者は、接続中の #"+channel+" の分だけ表示できます。#"+target+" に接続すると、そのチャンネルの参加者が表示されます。"
+          : "まだ接続していません。「接続する」を押すと、入室・コメントで確認できた参加者がここに表示されます。");
+        return;
+      }
+      renderChatters(buildChattersFromIRC(target), "irc");
+    };
+    if(hasHelix){
+      chattersMsgEl.textContent="公式API（Helix）で取得中…"; chattersMsgEl.className="";
+      fetchChattersHelix(target).then(function(items){
+        renderChatters(items, "helix");
+      }).catch(function(){ showIRC(); });
+    } else {
+      showIRC();
+    }
+  }
+  /* ---------- controls ---------- */
+  connectBtn.addEventListener("click", connect);
+  disconnectBtn.addEventListener("click", function(){ disconnect(false); });
+  channelInput.addEventListener("keydown", function(e){ if(e.key==="Enter") connect(); });
+  clearBtn.addEventListener("click", function(){
+    chatEl.innerHTML=""; pending=[]; msgCount=0; msgCountEl.textContent="0";
+  });
+  pauseBtn.addEventListener("click", function(){
+    paused=!paused;
+    pauseBtn.setAttribute("aria-pressed", paused?"true":"false");
+    pauseBtn.textContent=paused?"▶ 再開（"+pending.length+"件保留中）":"⏸ 一時停止";
+    if(!paused){
+      var q=pending; pending=[];
+      q.forEach(addChat);
+    }
+  });
+  setInterval(function(){
+    if(paused) pauseBtn.textContent="▶ 再開（"+pending.length+"件保留中）";
+  },800);
+  fontRange.addEventListener("input", function(){
+    document.documentElement.style.setProperty("--chat-font", fontRange.value+"px");
+    fontVal.textContent=fontRange.value+"px";
+  });
+  jumpBtn.addEventListener("click", function(){
+    scrollEl.scrollTop=scrollEl.scrollHeight; jumpBtn.classList.remove("show");
+  });
+  scrollEl.addEventListener("scroll", function(){
+    if(isNearBottom()) jumpBtn.classList.remove("show");
+  });
+  /* ---------- auth controls ---------- */
+  function openAuthPanel(){
+    // close the other settings overlays so panels never stack
+    var bb=$("badgeBody"), sb=$("soundBody");
+    if(bb) bb.hidden=true;
+    if(sb) sb.hidden=true;
+    var bc=$("badgeCfgBtn"), sc=$("soundCfgBtn");
+    if(bc) bc.setAttribute("aria-expanded","false");
+    if(sc) sc.setAttribute("aria-expanded","false");
+    authBodyEl.hidden=false;
+    authToggleEl.setAttribute("aria-expanded","true");
+    authToggleEl.classList.add("open");
+  }
+  authToggleEl.addEventListener("click", function(){
+    var willOpen=authBodyEl.hidden;
+    authBodyEl.hidden=!willOpen;
+    authToggleEl.setAttribute("aria-expanded", willOpen?"true":"false");
+    authToggleEl.classList.toggle("open", willOpen);
+  });
+  [authUserEl, authTokenEl, authClientIdEl].forEach(function(el){
+    el.addEventListener("input", updateAuthUI);
+  });
+  var clientIdOpenBtn=$("clientIdOpenBtn");
+  if(clientIdOpenBtn){
+    clientIdOpenBtn.addEventListener("click", function(){
+      window.open("https://dev.twitch.tv/console/apps", "_blank", "noopener");
+    });
+  }
+  $("authUrlBtn").addEventListener("click", function(){
+    readAuthInputs();
+    if(!auth.clientId){
+      setAuthMsg("先にClient IDを入力してください（アプリ「kiu-chatters」の管理画面に表示されています）。","err");
+      authClientIdEl.focus(); return;
+    }
+    var redirect=(authRedirectEl.value||"http://localhost").trim();
+    // no force_verify: once the app is authorized, Twitch redirects straight
+    // back without showing the approval screen again (one-click re-login)
+    var url="https://id.twitch.tv/oauth2/authorize?response_type=token"
+      +"&client_id="+encodeURIComponent(auth.clientId)
+      +"&redirect_uri="+encodeURIComponent(redirect)
+      +"&scope="+encodeURIComponent(SCOPES);
+    saveLogin(); // keep Client ID / redirect / channel for next time
+    window.open(url, "_blank", "noopener");
+    setAuthMsg("Twitchの許可ページを新しいタブで開きました。許可すると "+redirect+"#access_token=… のURLに飛びます。そのURLがこのページ自身なら自動で取り込んで接続します。http://localhost の場合は、そのURLをコピーして②を押してください（取り込み後は自動でチェック・接続・保存まで進みます）。", "ok");
+  });
+  $("authPasteBtn").addEventListener("click", function(){
+    var done=function(text){
+      var m=/access_token=([a-z0-9]+)/i.exec(text||"");
+      if(m){
+        authTokenEl.value=m[1]; auth.validated=false;
+        setAuthMsg("トークンを取り込みました。そのまま自動でチェックとログイン接続を行います。", "ok");
+        updateAuthUI();
+        validateToken(true);
+      } else {
+        setAuthMsg("access_token が見つかりませんでした。許可後のURL全体（#access_token=… を含む）をコピーしてから、もう一度押してください。","err");
+      }
+    };
+    if(navigator.clipboard && navigator.clipboard.readText){
+      navigator.clipboard.readText().then(done, function(){ setAuthMsg("クリップボードを読めませんでした。許可後のURLをトークン欄に直接貼っても大丈夫です（access_token= の後ろの文字列）。","err"); });
+    } else {
+      setAuthMsg("このブラウザではクリップボードを読めません。許可後のURLの access_token= の後ろの文字列をトークン欄に貼ってください。","err");
+    }
+  });
+  $("authValidateBtn").addEventListener("click", function(){ validateToken(); });
+  $("authClearBtn").addEventListener("click", function(){
+    authUserEl.value=""; authTokenEl.value=""; authClientIdEl.value="";
+    auth={ user:"", token:"", clientId:"", userId:"", validated:false };
+    clearLoginStore();
+    setAuthMsg("ログイン情報を消去しました（このブラウザに保存していた分も消えました）。接続中の場合は切断します。","");
+    if(ws) disconnect(false);
+    updateAuthUI();
+  });
+  function doSend(){
+    var t=sendInputEl.value.trim();
+    if(!t) return;
+    if(sendChat(t)) sendInputEl.value="";
+    else addSystem("送信できませんでした（未接続）", true);
+  }
+  sendBtnEl.addEventListener("click", doSend);
+  sendInputEl.addEventListener("keydown", function(e){ if(e.key==="Enter") doSend(); });
+  $("modTimeoutBtn").addEventListener("click", function(){ if(pickUser) sendChatCommand("/timeout "+pickUser+" 600"); });
+  $("modBanBtn").addEventListener("click", function(){ if(pickUser) sendChatCommand("/ban "+pickUser); });
+  $("modUnbanBtn").addEventListener("click", function(){ if(pickUser) sendChatCommand("/unban "+pickUser); });
+  chattersBtn.addEventListener("click", fetchChatters);
+  $("chattersRefreshBtn").addEventListener("click", fetchChatters);
+  $("chattersCloseBtn").addEventListener("click", function(){
+    chattersPanel.classList.remove("show");
+    if(chattersStayTimer){ clearInterval(chattersStayTimer); chattersStayTimer=null; }
+  });
+
+  /* ---------- badge settings: choose which badge types are shown ---------- */
+  var BADGE_TOGGLES=[
+    ["subscriber","サブスク"],["founder","初期サブスク"],["broadcaster","配信者"],["moderator","モデレーター"],
+    ["vip","VIP"],["prime","Prime"],["premium","Prime（旧）"],["partner","パートナー"],["turbo","Turbo"],
+    ["staff","Staff"],["admin","Admin"],["global_mod","グローバルモデ"],["bits-leader","Bitsリーダー"],
+    ["hype-train","Hype Train"],["sub-gifter","サブスクギフト"],["bot","Bot"],
+    ["first-ever","★ 初コメ（タイル）"],["first-today","今日初（タイル）"]
+  ];
+  var badgeCfgBtn=$("badgeCfgBtn"), badgeBodyEl=$("badgeBody"), badgeChecksEl=$("badgeChecks");
+  function renderBadgeChecks(){
+    if(!badgeChecksEl) return;
+    badgeChecksEl.innerHTML="";
+    BADGE_TOGGLES.forEach(function(pair){
+      var key=pair[0];
+      var lab=document.createElement("label");
+      var cb=document.createElement("input");
+      cb.type="checkbox";
+      cb.checked = badgeShow[key]!==false;
+      cb.addEventListener("change", function(){
+        badgeShow[key]=cb.checked;
+        saveSettings();
+        applyBadgeVisibility();
+      });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(pair[1]));
+      badgeChecksEl.appendChild(lab);
+    });
+  }
+  if(badgeCfgBtn && badgeBodyEl){
+    badgeCfgBtn.addEventListener("click", function(){
+      var willOpen=badgeBodyEl.hidden;
+      badgeBodyEl.hidden=!willOpen;
+      badgeCfgBtn.setAttribute("aria-expanded", willOpen?"true":"false");
+    });
+  }
+  var badgeAllBtn=$("badgeAllBtn"), badgeNoneBtn=$("badgeNoneBtn");
+  if(badgeAllBtn) badgeAllBtn.addEventListener("click", function(){
+    BADGE_TOGGLES.forEach(function(p){ badgeShow[p[0]]=true; });
+    renderBadgeChecks(); saveSettings(); applyBadgeVisibility();
+  });
+  if(badgeNoneBtn) badgeNoneBtn.addEventListener("click", function(){
+    BADGE_TOGGLES.forEach(function(p){ badgeShow[p[0]]=false; });
+    renderBadgeChecks(); saveSettings(); applyBadgeVisibility();
+  });
+  renderBadgeChecks();
+
+  /* ---------- sound effects: one sound per event kind ---------- */
+  // Kinds: ★ 初コメ (ever), 今日初 (today), サブスク (sub), サブギフト
+  // (gift), ビッツ (bits), チャンネルポイント引き換え (redeem), 連続視聴
+  // (streak). Built-in sounds are synthesized with WebAudio, so no audio
+  // files are needed; the event sounds are kept deliberately simple
+  // (one or two short tones). The user can instead pick their own audio
+  // file per kind; its data URL is kept in this browser (separate
+  // storage key) when it fits.
+  var SOUND_PRESETS=[
+    { id:"fanfare", label:"ファンファーレ" },
+    { id:"chime", label:"チャイム（ピンポーン）" },
+    { id:"coin", label:"コイン" },
+    { id:"bell", label:"ベル" },
+    { id:"pop", label:"ポップ" },
+    { id:"notify", label:"通知音" },
+    { id:"beep", label:"ピッ（単音）" },
+    { id:"beep2", label:"ピピッ（2回）" },
+    { id:"rising", label:"ピロッ（上昇音）" }
+  ];
+  var SOUND_DATA_KEY="twitchViewerSoundData.v1";
+  var customSounds={};
+  SOUND_KIND_IDS.forEach(function(k){ customSounds[k]={ data:"", name:"" }; });
+  (function loadCustomSounds(){
+    try{
+      var j=JSON.parse(localStorage.getItem(SOUND_DATA_KEY)||"null");
+      if(j && typeof j==="object"){
+        SOUND_KIND_IDS.forEach(function(k){
+          if(j[k] && typeof j[k].data==="string" && j[k].data){
+            customSounds[k]={ data:j[k].data, name:(typeof j[k].name==="string" ? j[k].name : "") };
+          }
+        });
+      }
+    }catch(e){}
+  })();
+  function saveCustomSounds(){
+    try{ localStorage.setItem(SOUND_DATA_KEY, JSON.stringify(customSounds)); }
+    catch(e){ /* too large to store: the file still works until the page is closed */ }
+  }
+  var audioCtx=null, lastSoundAt=0, customAudioEl=null;
+  function ensureAudio(){
+    if(!audioCtx){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC) return null;
+      try{ audioCtx=new AC(); }catch(e){ return null; }
+    }
+    if(audioCtx.state==="suspended"){
+      var p=audioCtx.resume();
+      if(p && p.catch) p.catch(function(){});
+    }
+    return audioCtx;
+  }
+  // Browsers only allow sound after a user gesture: warm the context up on
+  // taps/clicks/keys so the stream sounds can play later without one.
+  ["pointerdown","keydown"].forEach(function(evName){
+    document.addEventListener(evName, function(){ ensureAudio(); }, false);
+  });
+  function toneAt(freq, delay, dur, type, peak, sweepTo){
+    var ctx=audioCtx; if(!ctx) return;
+    var t0=ctx.currentTime+delay;
+    var o=ctx.createOscillator(), g=ctx.createGain();
+    o.type=type;
+    o.frequency.setValueAtTime(freq, t0);
+    if(sweepTo) o.frequency.exponentialRampToValueAtTime(sweepTo, t0+dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0011), t0+0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0+dur+0.05);
+  }
+  function playPreset(id, vol){
+    if(!ensureAudio()) return;
+    var peak=vol*0.45;
+    if(peak<=0) return;
+    switch(id){
+      case "fanfare":
+        toneAt(523.25, 0, 0.16, "triangle", peak);
+        toneAt(659.25, 0.12, 0.16, "triangle", peak);
+        toneAt(783.99, 0.24, 0.16, "triangle", peak);
+        toneAt(1046.50, 0.36, 0.42, "triangle", peak);
+        break;
+      case "chime":
+        toneAt(659.25, 0, 0.22, "sine", peak);
+        toneAt(523.25, 0.20, 0.36, "sine", peak);
+        break;
+      case "coin":
+        toneAt(987.77, 0, 0.08, "square", peak*0.55);
+        toneAt(1318.51, 0.08, 0.34, "square", peak*0.55);
+        break;
+      case "bell":
+        toneAt(1318.51, 0, 0.6, "sine", peak);
+        toneAt(2637.02, 0, 0.32, "sine", peak*0.3);
+        break;
+      case "pop":
+        toneAt(420, 0, 0.14, "sine", peak, 940);
+        break;
+      case "beep":
+        toneAt(1046.50, 0, 0.12, "sine", peak);
+        break;
+      case "beep2":
+        toneAt(1046.50, 0, 0.09, "sine", peak);
+        toneAt(1046.50, 0.15, 0.13, "sine", peak);
+        break;
+      case "rising":
+        toneAt(659.25, 0, 0.18, "sine", peak, 1318.51);
+        break;
+      default: // notify
+        toneAt(880, 0, 0.2, "sine", peak);
+        break;
+    }
+  }
+  function playKindSound(kind, isTest){
+    var cfg=soundCfg[kind]; if(!cfg) return;
+    if(!isTest){
+      if(!cfg.on) return;
+      var now=Date.now();
+      if(now-lastSoundAt<300) return; // no machine-gun sounds on bursts
+      lastSoundAt=now;
+    }
+    var vol=Math.max(0, Math.min(100, cfg.vol))/100;
+    if(vol<=0) return;
+    if(cfg.preset==="custom"){
+      var cs=customSounds[kind];
+      if(!cs.data) return;
+      try{
+        if(customAudioEl){ try{ customAudioEl.pause(); }catch(e){} }
+        customAudioEl=new Audio(cs.data);
+        customAudioEl.volume=vol;
+        var pr=customAudioEl.play();
+        if(pr && pr.catch) pr.catch(function(){});
+      }catch(e){}
+      return;
+    }
+    playPreset(cfg.preset, vol);
+  }
+  // Called from addChat for every live comment; history never reaches here.
+  function playFirstSound(firstFlags, tsMs){
+    // skip comments replayed long after the fact (e.g. un-pausing)
+    if(Date.now()-tsMs>20000) return;
+    if(firstFlags.firstEver) playKindSound("ever", false);
+    else if(firstFlags.firstToday) playKindSound("today", false);
+  }
+  /* ----- sound settings panel wiring ----- */
+  var SOUND_PREFIX={ ever:"sndEver", today:"sndToday", sub:"sndSub", gift:"sndGift", bits:"sndBits", redeem:"sndRedeem", streak:"sndStreak" };
+  var SOUND_DEFAULT_PRESET={ ever:"fanfare", today:"chime", sub:"chime", gift:"bell", bits:"coin", redeem:"beep2", streak:"rising" };
+  function soundEls(kind){
+    var p = SOUND_PREFIX[kind] || "sndEver";
+    return {
+      on:$(p+"On"), preset:$(p+"Preset"), vol:$(p+"Vol"), volVal:$(p+"VolVal"),
+      test:$(p+"Test"), file:$(p+"File"), fileName:$(p+"FileName"), fileDel:$(p+"FileDel")
+    };
+  }
+  function refreshSoundKindUI(kind){
+    var cfg=soundCfg[kind], els=soundEls(kind);
+    if(els.on) els.on.checked=!!cfg.on;
+    if(els.preset) els.preset.value=cfg.preset;
+    if(els.vol) els.vol.value=String(cfg.vol);
+    if(els.volVal) els.volVal.textContent=cfg.vol+"%";
+    if(els.fileName) els.fileName.textContent = customSounds[kind].name ? ("使用中: "+customSounds[kind].name) : "未選択";
+    if(els.fileDel) els.fileDel.style.display = customSounds[kind].data ? "" : "none";
+  }
+  function wireSoundKind(kind){
+    var els=soundEls(kind);
+    if(!els.on || !els.preset) return;
+    els.preset.innerHTML="";
+    SOUND_PRESETS.forEach(function(p){
+      var o=document.createElement("option");
+      o.value=p.id; o.textContent=p.label;
+      els.preset.appendChild(o);
+    });
+    var oc=document.createElement("option");
+    oc.value="custom"; oc.textContent="自分の音源ファイル";
+    els.preset.appendChild(oc);
+    els.on.addEventListener("change", function(){
+      soundCfg[kind].on=els.on.checked; saveSettings();
+    });
+    els.preset.addEventListener("change", function(){
+      soundCfg[kind].preset=els.preset.value; saveSettings();
+      playKindSound(kind, true);
+    });
+    els.vol.addEventListener("input", function(){
+      soundCfg[kind].vol=parseInt(els.vol.value,10)||0;
+      els.volVal.textContent=soundCfg[kind].vol+"%";
+      saveSettings();
+    });
+    els.vol.addEventListener("change", function(){ playKindSound(kind, true); });
+    els.test.addEventListener("click", function(){ playKindSound(kind, true); });
+    els.file.addEventListener("change", function(){
+      var f=els.file.files && els.file.files[0];
+      els.file.value="";
+      if(!f) return;
+      var reader=new FileReader();
+      reader.onload=function(){
+        customSounds[kind]={ data:String(reader.result||""), name:f.name };
+        saveCustomSounds();
+        soundCfg[kind].preset="custom";
+        saveSettings();
+        refreshSoundKindUI(kind);
+        playKindSound(kind, true);
+      };
+      reader.readAsDataURL(f);
+    });
+    els.fileDel.addEventListener("click", function(){
+      customSounds[kind]={ data:"", name:"" };
+      saveCustomSounds();
+      if(soundCfg[kind].preset==="custom") soundCfg[kind].preset = SOUND_DEFAULT_PRESET[kind] || "chime";
+      saveSettings();
+      refreshSoundKindUI(kind);
+    });
+    refreshSoundKindUI(kind);
+  }
+  SOUND_KIND_IDS.forEach(function(k){ wireSoundKind(k); });
+  var soundCfgBtn=$("soundCfgBtn"), soundBodyEl=$("soundBody");
+  if(soundCfgBtn && soundBodyEl){
+    soundCfgBtn.addEventListener("click", function(){
+      var willOpen=soundBodyEl.hidden;
+      soundBodyEl.hidden=!willOpen;
+      soundCfgBtn.setAttribute("aria-expanded", willOpen?"true":"false");
+    });
+  }
+  var soundSwapBtn=$("soundSwapBtn");
+  if(soundSwapBtn){
+    soundSwapBtn.addEventListener("click", function(){
+      var p1=soundCfg.ever.preset;
+      soundCfg.ever.preset=soundCfg.today.preset;
+      soundCfg.today.preset=p1;
+      var c1=customSounds.ever;
+      customSounds.ever=customSounds.today;
+      customSounds.today=c1;
+      saveCustomSounds(); saveSettings();
+      refreshSoundKindUI("ever"); refreshSoundKindUI("today");
+      addSystem("★ 初コメと今日初の音を入れ替えました");
+    });
+  }
+
+  /* ---------- settings transfer (export / import) ----------
+     Settings are stored in the browser per file name + folder, so a
+     download that comes down under a different name (the browser adds
+     " (1)" when the same name already exists) opens with empty
+     settings and there is no way for the page itself to rename the
+     downloaded file. The workaround: export every viewer storage key
+     (UI settings, login, first-comment history, custom sound files)
+     into one JSON file from the OLD file, then import that file in
+     the NEW file — the name no longer matters. */
+  var TRANSFER_KEYS=[SETTINGS_KEY, SETTINGS_STABLE_KEY, LS_KEY, SEEN_KEY, SOUND_DATA_KEY];
+  var transferBtn=$("transferBtn"), transferBodyEl=$("transferBody"),
+      transferMsgEl=$("transferMsg"), transferFileEl=$("transferFile");
+  function setTransferMsg(text, kind){
+    if(!transferMsgEl) return;
+    transferMsgEl.textContent=text||"";
+    transferMsgEl.className="transfer-msg"+(kind ? " "+kind : "");
+  }
+  function exportSettingsFile(){
+    flushSettings();
+    try{ saveLogin(); }catch(e){}
+    try{ saveCustomSounds(); }catch(e){}
+    var data={};
+    TRANSFER_KEYS.forEach(function(k){
+      try{ var v=localStorage.getItem(k); if(v!==null) data[k]=v; }catch(e){}
+    });
+    if(typeof data[SETTINGS_KEY]!=="string" && typeof data[SETTINGS_STABLE_KEY]!=="string"){
+      setTransferMsg("書き出す設定がまだありません。何か設定を変えてから、もう一度押してください。", "err");
+      return;
+    }
+    var bundle={ app:"twitch-comment-viewer", kind:"settings-transfer", version:1, exportedAt:new Date().toISOString(), data:data };
+    var blob=new Blob([JSON.stringify(bundle)], { type:"application/json" });
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement("a");
+    a.href=url;
+    a.download="twitch-viewer-settings.json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ try{ document.body.removeChild(a); URL.revokeObjectURL(url); }catch(e){} }, 500);
+    setTransferMsg("設定ファイルを書き出しました（twitch-viewer-settings.json）。新しいファイルを開いたら、この画面の「設定を読み込む」からそのファイルを選んでください。", "ok");
+  }
+  function importSettingsFile(file){
+    if(!file) return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var parsed=JSON.parse(String(reader.result||""));
+        var data=(parsed && typeof parsed==="object" && parsed.data && typeof parsed.data==="object") ? parsed.data : parsed;
+        if(!data || typeof data!=="object") throw new Error("bad format");
+        if(typeof data[SETTINGS_KEY]!=="string" && typeof data[SETTINGS_STABLE_KEY]!=="string"){
+          setTransferMsg("このファイルには設定が入っていないようです。「設定を書き出す」で作ったファイルを選んでください。", "err");
+          return;
+        }
+        var written=0;
+        TRANSFER_KEYS.forEach(function(k){
+          if(typeof data[k]==="string"){
+            JSON.parse(data[k]); // every stored value must itself be valid JSON
+            try{ localStorage.setItem(k, data[k]); written++; }catch(e){}
+          }
+        });
+        if(!written){
+          setTransferMsg("設定を書き込めませんでした（ブラウザの保存容量がいっぱいかもしれません）。", "err");
+          return;
+        }
+        setTransferMsg("設定を読み込みました。画面を再読み込みして反映します…", "ok");
+        setTimeout(function(){ location.reload(); }, 900);
+      }catch(e){
+        setTransferMsg("読み込めませんでした。「設定を書き出す」で作った .json ファイルを選んでいるか確認してください。", "err");
+      }
+    };
+    reader.onerror=function(){ setTransferMsg("ファイルを読めませんでした。", "err"); };
+    reader.readAsText(file);
+  }
+  if(transferBtn && transferBodyEl){
+    transferBtn.addEventListener("click", function(){
+      var willOpen=transferBodyEl.hidden;
+      transferBodyEl.hidden=!willOpen;
+      transferBtn.setAttribute("aria-expanded", willOpen?"true":"false");
+    });
+  }
+  var transferExportBtn=$("transferExportBtn");
+  if(transferExportBtn) transferExportBtn.addEventListener("click", exportSettingsFile);
+  if(transferFileEl){
+    transferFileEl.addEventListener("change", function(){
+      var f=transferFileEl.files && transferFileEl.files[0];
+      transferFileEl.value="";
+      importSettingsFile(f);
+    });
+  }
+
+  /* ---------- settings overlays: shared open/close behaviour ---------- */
+  // ログイン（任意）・バッジ設定・効果音設定・設定の移行 all open the same way: the
+  // viewer stays visible behind a dim translucent layer and the panel
+  // sits on top. Opening one closes the others; the ✕ button, a tap on
+  // the dimmed area around the panel, or Esc closes it.
+  var settingsOverlayEntries=[
+    { el:authBodyEl, btn:authToggleEl },
+    { el:badgeBodyEl, btn:badgeCfgBtn },
+    { el:soundBodyEl, btn:soundCfgBtn },
+    { el:transferBodyEl, btn:transferBtn }
+  ];
+  function closeSettingsEntry(entry){
+    if(!entry || !entry.el || entry.el.hidden) return false;
+    entry.el.hidden=true;
+    if(entry.btn){
+      entry.btn.setAttribute("aria-expanded","false");
+      entry.btn.classList.remove("open");
+    }
+    return true;
+  }
+  function closeAnySettingsOverlay(){
+    var closed=false;
+    settingsOverlayEntries.forEach(function(entry){ if(closeSettingsEntry(entry)) closed=true; });
+    return closed;
+  }
+  settingsOverlayEntries.forEach(function(entry){
+    if(!entry.el) return;
+    // tap/click on the dimmed backdrop (not on the panel itself) closes
+    entry.el.addEventListener("click", function(e){
+      if(e.target===entry.el) closeSettingsEntry(entry);
+    });
+    // opening this one closes the others, so panels never stack
+    if(entry.btn){
+      entry.btn.addEventListener("click", function(){
+        if(entry.el.hidden) return; // this click just closed it
+        settingsOverlayEntries.forEach(function(other){
+          if(other!==entry) closeSettingsEntry(other);
+        });
+      });
+    }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-close-settings]"), function(btn){
+    btn.addEventListener("click", function(){
+      var key=btn.getAttribute("data-close-settings");
+      var entry = key==="auth" ? settingsOverlayEntries[0]
+        : key==="badge" ? settingsOverlayEntries[1]
+        : key==="sound" ? settingsOverlayEntries[2]
+        : settingsOverlayEntries[3];
+      closeSettingsEntry(entry);
+    });
+  });
+
+  /* ---------- join/part log + separate popup window ---------- */
+  // Every JOIN/PART is recorded here (latest 500) whether or not the
+  // in-chat "入退室を表示" checkbox is on, so the popup can show them all.
+  var joinLog=[]; // {t:ms, kind:"join"|"part", text}
+  var joinWin=null;
+  function recordJoinPart(kind, text){
+    var entry={ t:Date.now(), kind:kind, text:text };
+    joinLog.push(entry);
+    if(joinLog.length>500) joinLog.shift();
+    appendJoinPopup(entry);
+  }
+  function joinPopupHTML(){
+    var css=""
+      +"*{box-sizing:border-box}"
+      +"body{margin:0;font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP',system-ui,sans-serif;"
+      +"background:#f4f2f7;color:#17141f;font-size:13.5px}"
+      +"@media (prefers-color-scheme: dark){body{background:#0e0e10;color:#efeff1}"
+      +".head{border-color:#2f2f35 !important}.part{color:#adadb8 !important}}"
+      +".head{position:sticky;top:0;background:inherit;padding:9px 12px;border-bottom:1px solid #ddd8e6;"
+      +"font-weight:800;display:flex;gap:8px;align-items:baseline}"
+      +".head span{font-weight:400;font-size:12px;color:#888}"
+      +"ul{list-style:none;margin:0;padding:6px 0 12px}"
+      +"li{padding:4px 12px;line-height:1.55;word-break:break-word}"
+      +".time{color:#888;font-size:11.5px;margin-right:7px;font-variant-numeric:tabular-nums}"
+      +".join{font-weight:700}"
+      +".part{color:#6b6577}"
+      +".empty{padding:16px 12px;color:#888}";
+    return "<!doctype html><html lang='ja'><head><meta charset='utf-8'>"
+      +"<title>入退室ログ</title><style>"+css+"</style></head><body>"
+      +"<div class='head'>入退室ログ <span id='cnt'></span></div>"
+      +"<div class='empty' id='empty'>まだ入退室はありません（接続すると、ここに入室・退室が流れます）</div>"
+      +"<ul id='log'></ul></body></html>";
+  }
+  function appendJoinPopup(entry){
+    if(!joinWin || joinWin.closed) return;
+    var d=joinWin.document;
+    var list=d.getElementById("log");
+    if(!list) return;
+    var emp=d.getElementById("empty");
+    if(emp) emp.style.display="none";
+    var li=d.createElement("li");
+    li.className=entry.kind;
+    var t=d.createElement("span"); t.className="time"; t.textContent=fmtTime(new Date(entry.t));
+    li.appendChild(t);
+    li.appendChild(d.createTextNode((entry.kind==="join"?"→ ":"← ")+entry.text));
+    list.appendChild(li);
+    while(list.children.length>500) list.removeChild(list.firstChild);
+    var cnt=d.getElementById("cnt");
+    if(cnt) cnt.textContent="（"+list.children.length+"件）";
+    var nearBottom = (d.documentElement.scrollHeight - joinWin.innerHeight - (joinWin.pageYOffset||d.documentElement.scrollTop)) < 140;
+    if(nearBottom) joinWin.scrollTo(0, d.documentElement.scrollHeight);
+  }
+  function openJoinPopup(){
+    if(joinWin && !joinWin.closed){ joinWin.focus(); return; }
+    joinWin=window.open("", "twitchJoinPartLog", "width=400,height=620,menubar=no,toolbar=no,location=no,status=no");
+    if(!joinWin){
+      addSystem("別ウィンドウを開けませんでした。ブラウザのポップアップブロックを許可してから、もう一度押してください。", true);
+      return;
+    }
+    var d=joinWin.document;
+    d.open(); d.write(joinPopupHTML()); d.close();
+    // replay everything recorded so far, then jump to the latest entry
+    joinLog.forEach(appendJoinPopup);
+    joinWin.scrollTo(0, d.documentElement.scrollHeight);
+    joinWin.focus();
+  }
+  $("joinPopBtn").addEventListener("click", openJoinPopup);
+
+  /* ---------- translation: foreign comments shown with a Japanese translation ---------- */
+  // No API key and nothing to type.
+  // 1) Chrome: the browser's built-in Translator / LanguageDetector APIs
+  //    (on-device, comment text never leaves the device).
+  // 2) Every other browser / app webview / the packaged (Electron) app, where
+  //    those Chrome-only APIs do not exist: fall back to free key-less web
+  //    translation endpoints (Google Translate's public endpoint first, then
+  //    MyMemory). Only the comment text being translated is sent to that
+  //    service — nothing else. This fallback is what makes 翻訳 work outside
+  //    Chrome.
+  var translateChk=$("translateChk");
+  var transCache={}; // original text -> translated text ("" = nothing to show)
+  var transQueue=[], transRunning=0;
+  var chromeDetector=null, chromeTranslators={};
+  function hasKana(text){ return /[぀-ヿ]/.test(text); }
+  function translatable(text){
+    if(!text) return false;
+    var t=text.trim();
+    if(t.length<2) return false;
+    if(/^https?:\/\/\S+$/i.test(t)) return false; // a bare URL
+    // needs at least some letters (Latin, Cyrillic, CJK, Hangul, etc.)
+    if(!/[A-Za-zÀ-ɏЀ-ӿ一-鿿가-힯぀-ヿ]/.test(t)) return false;
+    return true;
+  }
+  function chromeDetect(text){
+    if(!("LanguageDetector" in window)) return Promise.resolve(null);
+    var p = chromeDetector ? Promise.resolve(chromeDetector)
+      : LanguageDetector.create().then(function(d){ chromeDetector=d; return d; });
+    return p.then(function(d){ return d.detect(text); })
+      .then(function(res){ return (res && res[0] && res[0].detectedLanguage) ? res[0].detectedLanguage : null; })
+      .catch(function(){ return null; });
+  }
+  function chromeTranslate(text, src){
+    var key=src+">ja";
+    var tp = chromeTranslators[key] ? Promise.resolve(chromeTranslators[key])
+      : Translator.create({ sourceLanguage:src, targetLanguage:"ja" })
+          .then(function(t){ chromeTranslators[key]=t; return t; });
+    return tp.then(function(t){ return t.translate(text); });
+  }
+  function fetchJsonWithTimeout(url, ms){
+    ms = ms || 9000;
+    if(typeof AbortController==="function"){
+      var ctrl=new AbortController();
+      var to=setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, ms);
+      return fetch(url, { signal:ctrl.signal }).then(function(r){
+        clearTimeout(to);
+        if(!r.ok) throw new Error("http "+r.status);
+        return r.json();
+      }, function(err){ clearTimeout(to); throw err; });
+    }
+    return fetch(url).then(function(r){
+      if(!r.ok) throw new Error("http "+r.status);
+      return r.json();
+    });
+  }
+  // Free, key-less web translation used when Chrome's built-in translator is
+  // unavailable. Returns the Japanese text, or null when the comment is
+  // already Japanese / unchanged / could not be translated.
+  function webTranslateGoogle(text){
+    var url="https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ja&dt=t&q="+encodeURIComponent(text);
+    return fetchJsonWithTimeout(url).then(function(data){
+      if(!data || !data[0]) return null;
+      var detected = (typeof data[2]==="string" && data[2]) ? data[2].toLowerCase() : "";
+      if(detected==="ja" || detected.indexOf("ja")===0) return null;
+      var out="";
+      for(var i=0;i<data[0].length;i++){ if(data[0][i] && data[0][i][0]) out+=data[0][i][0]; }
+      out=out.trim();
+      if(!out || out===text.trim()) return null;
+      return out;
+    });
+  }
+  function webTranslateMyMemory(text){
+    if(text.length>450) return Promise.resolve(null); // MyMemory free query limit
+    var url="https://api.mymemory.translated.net/get?q="+encodeURIComponent(text)+"&langpair=autodetect|ja";
+    return fetchJsonWithTimeout(url).then(function(data){
+      if(!data || !data.responseData) return null;
+      var status=String(data.responseStatus||"200");
+      if(status!=="200") return null;
+      var out=(data.responseData.translatedText||"").trim();
+      if(!out) return null;
+      if(/QUERY LENGTH LIMIT|INVALID|NO QUERY|MYMEMORY WARNING/i.test(out)) return null;
+      if(out.toLowerCase()===text.trim().toLowerCase()) return null;
+      // decode the handful of HTML entities MyMemory sometimes returns
+      var ta=document.createElement("textarea"); ta.innerHTML=out; out=ta.value.trim();
+      return out || null;
+    });
+  }
+  function webTranslate(text){
+    return webTranslateGoogle(text).then(function(t){
+      if(t) return t;
+      return webTranslateMyMemory(text);
+    }).catch(function(){
+      return webTranslateMyMemory(text).catch(function(){ return null; });
+    });
+  }
+  // Resolves to the Japanese translation, or null when the comment is already
+  // Japanese / cannot be translated. Prefers Chrome's on-device Translator
+  // API when present; otherwise uses the web fallback above so translation
+  // also works in non-Chrome browsers and in the packaged app.
+  function doTranslate(text){
+    if("Translator" in window){
+      return chromeDetect(text).then(function(src){
+        if(src==="ja") return null;
+        if(!src) src = hasKana(text) ? "ja" : "en";
+        if(src==="ja") return null;
+        return Promise.resolve().then(function(){ return chromeTranslate(text, src); })
+          .catch(function(){ return webTranslate(text); });
+      });
+    }
+    return webTranslate(text);
+  }
+  function showTranslation(bodyCell, translated){
+    if(!bodyCell || bodyCell.querySelector(".translation")) return;
+    var div=document.createElement("div"); div.className="translation";
+    var lab=document.createElement("span"); lab.className="tlabel"; lab.textContent="訳";
+    div.appendChild(lab);
+    div.appendChild(document.createTextNode(translated));
+    bodyCell.appendChild(div);
+  }
+  function pumpTransQueue(){
+    while(transRunning<3 && transQueue.length){
+      var job=transQueue.shift(); transRunning++;
+      (function(job){
+        doTranslate(job.text).then(function(t){
+          transCache[job.text]=t||"";
+          if(t){
+            showTranslation(job.cell, t);
+            // the same text may be on screen in other rows too
+            Array.prototype.forEach.call(chatEl.querySelectorAll(".msg"), function(row){
+              if(row.dataset.rawText===job.text){
+                var bc=row.querySelector('[data-col="body"]');
+                if(bc) showTranslation(bc, t);
+              }
+            });
+          }
+          transRunning--; pumpTransQueue();
+        }, function(){
+          transCache[job.text]=""; transRunning--; pumpTransQueue();
+        });
+      })(job);
+    }
+  }
+  function maybeTranslate(text, bodyCell){
+    if(!translateChk || !translateChk.checked) return;
+    if(!translatable(text)) return;
+    if(hasKana(text) && !("LanguageDetector" in window)) return; // kana = Japanese
+    if(Object.prototype.hasOwnProperty.call(transCache, text)){
+      if(transCache[text]) showTranslation(bodyCell, transCache[text]);
+      return;
+    }
+    transQueue.push({ text:text, cell:bodyCell });
+    pumpTransQueue();
+  }
+  if(translateChk){
+    translateChk.addEventListener("change", function(){
+      document.body.classList.toggle("translate-on", translateChk.checked);
+      if(translateChk.checked){
+        if("Translator" in window){
+          addSystem("翻訳をONにしました。外国語コメントをブラウザ内蔵の翻訳で日本語に訳して、原文の下に表示します");
+        } else {
+          addSystem("翻訳をONにしました。このブラウザにはChrome内蔵の翻訳がないため、無料の翻訳サービス経由で日本語に訳して原文の下に表示します（翻訳するコメント文だけが翻訳サービスへ送信されます）。訳が出るまで少し時間がかかることがあります");
+        }
+        Array.prototype.forEach.call(chatEl.querySelectorAll(".msg"), function(row){
+          var bc=row.querySelector('[data-col="body"]');
+          if(bc && row.dataset.rawText) maybeTranslate(row.dataset.rawText, bc);
+        });
+      }
+    });
+  }
+
+  /* ---------- user card: click a name for that person's stream info ---------- */
+  var ucLogin="";
+  function openUserCard(loginKey){
+    ucLogin=loginKey;
+    var rec=userRecords[loginKey];
+    var nameEl2=$("ucName");
+    nameEl2.textContent= rec ? rec.name : loginKey;
+    nameEl2.style.color= (rec && rec.color) ? rec.color : "";
+    var meta=$("ucMeta"); meta.innerHTML="";
+    function line(label, value){
+      var d=document.createElement("div");
+      var k=document.createElement("span"); k.className="k"; k.textContent=label+"：";
+      d.appendChild(k); d.appendChild(document.createTextNode(value));
+      meta.appendChild(d);
+    }
+    line("ログイン名", "@"+loginKey);
+    line("この配信でのコメント数", (commentCounts[loginKey]||0)+"回");
+    var cntNote=document.createElement("div");
+    cntNote.style.color="var(--muted)"; cntNote.style.fontSize="12px"; cntNote.style.lineHeight="1.6";
+    cntNote.textContent="※ 回数はこのビューワーが記録した分です（接続時に読み込む過去コメント＋接続中のコメント）。その人の過去のコメント回数を教えてくれる公式APIはTwitchにないため、ビューワーを開くより前の分は数えられません。";
+    meta.appendChild(cntNote);
+    if(rec && rec.firstEver) line("初コメ", "このチャンネルで初めてのコメントを、この配信でしました（★ 初コメ）");
+    else if(rec && rec.firstToday) line("今日初", "今日初めてのコメントを、この配信でしました");
+    else line("今日初／初コメ", "どちらでもない（今日すでにコメントしています）");
+    if(joinedAt[loginKey]) line("いまの状態", "入室中（"+fmtTime(new Date(joinedAt[loginKey]))+"から・滞在 "+fmtDuration(Date.now()-joinedAt[loginKey])+"）");
+    else line("いまの状態", "入室中としては記録されていません");
+    updateUcPickBtn();
+    renderUcSwatches();
+    var list=$("ucComments"); list.innerHTML="";
+    var comments= rec ? rec.comments : [];
+    $("ucListHead").textContent="この配信でのコメント（"+comments.length+"件・新しい順）";
+    if(!comments.length){
+      var li0=document.createElement("li"); li0.textContent="まだ記録がありません";
+      list.appendChild(li0);
+    }
+    comments.slice(-80).reverse().forEach(function(c){
+      var li=document.createElement("li");
+      var t=document.createElement("span"); t.className="t"; t.textContent=fmtTime(new Date(c.ts));
+      li.appendChild(t);
+      li.appendChild(document.createTextNode(c.text));
+      list.appendChild(li);
+    });
+    $("userCard").classList.add("show");
+  }
+  function closeUserCard(){ $("userCard").classList.remove("show"); }
+  function updateUcPickBtn(){
+    $("ucPickBtn").textContent = (pickUser && pickUser===ucLogin) ? "目立たせを解除する" : "この人のコメントを目立たせる";
+  }
+  $("ucCloseBtn").addEventListener("click", closeUserCard);
+  $("userCard").addEventListener("click", function(e){ if(e.target===$("userCard")) closeUserCard(); });
+  $("ucPickBtn").addEventListener("click", function(){
+    if(!ucLogin) return;
+    pickUser = (pickUser===ucLogin) ? "" : ucLogin;
+    applyPick();
+    updateUcPickBtn();
+    addSystem(pickUser ? ("「"+ucLogin+"」さんのコメントを目立たせています") : "目立たせる指定を解除しました");
+  });
+
+  /* ---------- per-listener background colour palette (in the user card) ---------- */
+  // Preset swatches are translucent tints, so the comment text stays
+  // readable on both the light and dark themes. A colour picked with
+  // the colour input is stored with the same translucency.
+  var BG_PALETTE=[
+    ["rgba(229,72,77,.26)","赤"],
+    ["rgba(224,123,0,.30)","オレンジ"],
+    ["rgba(227,181,5,.32)","黄色"],
+    ["rgba(31,157,99,.26)","緑"],
+    ["rgba(0,168,232,.26)","水色"],
+    ["rgba(47,125,225,.26)","青"],
+    ["rgba(145,70,255,.24)","紫"],
+    ["rgba(224,5,185,.22)","ピンク"],
+    ["rgba(255,105,180,.30)","薄ピンク"],
+    ["rgba(120,120,140,.30)","グレー"]
+  ];
+  function hexToRgba(hex, alpha){
+    var m=/^#?([0-9a-f]{6})$/i.exec(hex||"");
+    if(!m) return "";
+    var n=parseInt(m[1],16);
+    return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+alpha+")";
+  }
+  function rgbaToHex(css){
+    var m=/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(css||"");
+    if(!m) return "#9146ff";
+    var h=function(v){ var s=parseInt(v,10).toString(16); return s.length<2 ? "0"+s : s; };
+    return "#"+h(m[1])+h(m[2])+h(m[3]);
+  }
+  function renderUcSwatches(){
+    var wrap=$("ucSwatches");
+    if(!wrap) return;
+    wrap.innerHTML="";
+    var current=userBgColors[ucLogin]||"";
+    BG_PALETTE.forEach(function(pair){
+      var b=document.createElement("button");
+      b.type="button"; b.className="bg-swatch";
+      b.style.background=pair[0];
+      b.title=pair[1];
+      b.setAttribute("aria-label", "背景色："+pair[1]);
+      b.setAttribute("aria-pressed", current===pair[0] ? "true" : "false");
+      b.addEventListener("click", function(){
+        setUserBg(ucLogin, pair[0]);
+        renderUcSwatches();
+      });
+      wrap.appendChild(b);
+    });
+    var customLab=document.createElement("label");
+    customLab.className="bg-custom";
+    customLab.title="好きな色をカラーパレットから選べます";
+    var ci=document.createElement("input");
+    ci.type="color";
+    ci.value=rgbaToHex(current);
+    ci.setAttribute("aria-label", "背景色をカラーパレットから選ぶ");
+    ci.addEventListener("input", function(){
+      var col=hexToRgba(ci.value, .28);
+      if(col){ setUserBg(ucLogin, col); }
+    });
+    ci.addEventListener("change", function(){ renderUcSwatches(); });
+    customLab.appendChild(ci);
+    customLab.appendChild(document.createTextNode("好きな色"));
+    wrap.appendChild(customLab);
+    var clearB=document.createElement("button");
+    clearB.type="button"; clearB.className="bg-clear";
+    clearB.textContent="色なし";
+    clearB.setAttribute("aria-pressed", current ? "false" : "true");
+    clearB.addEventListener("click", function(){
+      setUserBg(ucLogin, "");
+      renderUcSwatches();
+    });
+    wrap.appendChild(clearB);
+  }
+
+  /* ---------- stat size + focus-mode stats-bar position ---------- */
+  var statRange=$("statRange"), statVal=$("statVal");
+  if(statRange){
+    statRange.addEventListener("input", function(){
+      document.documentElement.style.setProperty("--stat-size", statRange.value+"px");
+      statVal.textContent=statRange.value+"px";
+    });
+  }
+  var focusPosSel=$("focusPosSel");
+  if(focusPosSel){
+    focusPosSel.addEventListener("change", function(){
+      document.body.classList.remove("pos-tr","pos-tl","pos-br","pos-bl");
+      document.body.classList.add("pos-"+focusPosSel.value);
+    });
+  }
+
+  /* ---------- focus mode: one button hides everything but the chat ---------- */
+  var focusBtn=$("focusBtn"), focusExitBtn=$("focusExitBtn");
+  function setFocusMode(on){
+    document.body.classList.toggle("focus-mode", on);
+    focusBtn.setAttribute("aria-pressed", on?"true":"false");
+    // focusBtn (コメントだけ表示) and focusExitBtn (元に戻す) share the
+    // same fixed top-right dock in the CSS, so no label swap is needed
+    // here: entering focus mode simply hides one and shows the other
+    // at the exact same position.
+    // keep the view pinned to the latest comment after the layout change
+    if(autoScrollChk.checked) scrollEl.scrollTop=scrollEl.scrollHeight;
+  }
+  focusBtn.addEventListener("click", function(){
+    setFocusMode(!document.body.classList.contains("focus-mode"));
+  });
+  focusExitBtn.addEventListener("click", function(){ setFocusMode(false); });
+  document.addEventListener("keydown", function(e){
+    if(e.key!=="Escape") return;
+    if(typeof closeAnySettingsOverlay==="function" && closeAnySettingsOverlay()) return;
+    if($("userCard").classList.contains("show")) closeUserCard();
+    else if(document.body.classList.contains("focus-mode")) setFocusMode(false);
+  });
+  /* ---------- subscriber gate (web edition) ---------- */
+  // This web build is only for subscribers of kiu_yoshida. Before the
+  // chat can connect, the visitor signs in with Twitch through the
+  // seller-side app (implicit grant, same scopes as the exe edition)
+  // and this page checks — entirely in the browser — that they are the
+  // broadcaster or hold an active subscription to kiu_yoshida. The
+  // gate token lives in its own localStorage key; on every load the
+  // token and the subscription are re-checked, so a lapsed
+  // subscription (or an expired token) falls back to the gate on the
+  // next load. While the gate is up, the viewer behind it stays hidden
+  // (body.gate-locked) and nothing connects.
+  var GATE_MODE=true;
+  var GATE_CLIENT_ID="a6bdq17o12jykc76xsrpeugbie8md1";
+  var GATE_BROADCASTER_ID="127122504"; // kiu_yoshida's user id (fixed)
+  var GATE_CHANNEL_LOGIN="kiu_yoshida";
+  var GATE_LS_KEY="twitchViewerGate.v1";
+  var GATE_STATE_KEY="twitchViewerGateState.v1";
+  var gateScreenEl=$("gateScreen"), gateCheckingEl=$("gateChecking"),
+      gateLoginEl=$("gateLogin"), gateBlockedEl=$("gateBlocked"),
+      gateLoginMsgEl=$("gateLoginMsg"), gateBlockedMsgEl=$("gateBlockedMsg"),
+      gateRetryBtn=$("gateRetryBtn");
+  var gateToken="", gateUser=null, gateFragmentError="";
+  function gateShow(which){
+    gateCheckingEl.hidden = which!=="checking";
+    gateLoginEl.hidden = which!=="login";
+    gateBlockedEl.hidden = which!=="blocked";
+    gateRetryBtn.hidden = !(which==="login" && gateToken);
+  }
+  function gateLoadToken(){
+    try{
+      var j=JSON.parse(localStorage.getItem(GATE_LS_KEY)||"null");
+      return (j && typeof j.token==="string") ? j.token : "";
+    }catch(e){ return ""; }
+  }
+  function gateSaveToken(t){
+    try{
+      if(t) localStorage.setItem(GATE_LS_KEY, JSON.stringify({ token:t }));
+      else localStorage.removeItem(GATE_LS_KEY);
+    }catch(e){}
+  }
+  function gateHelix(path, token){
+    return fetch("https://api.twitch.tv/helix"+path, {
+      headers:{ "Client-Id":GATE_CLIENT_ID, "Authorization":"Bearer "+token }
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){ return { status:r.status, j:j }; });
+    });
+  }
+  function gateMakeState(){
+    try{
+      var a=new Uint8Array(12); crypto.getRandomValues(a);
+      var s="";
+      for(var i=0;i<a.length;i++) s+=("0"+a[i].toString(16)).slice(-2);
+      return s;
+    }catch(e){
+      return Date.now().toString(36)+Math.random().toString(36).slice(2,12);
+    }
+  }
+  function gateStartAuth(){
+    var state=gateMakeState();
+    try{ sessionStorage.setItem(GATE_STATE_KEY, state); }catch(e){}
+    var redirect=location.origin+location.pathname;
+    location.assign("https://id.twitch.tv/oauth2/authorize?response_type=token"
+      +"&client_id="+encodeURIComponent(GATE_CLIENT_ID)
+      +"&redirect_uri="+encodeURIComponent(redirect)
+      +"&scope="+encodeURIComponent(SCOPES)
+      +"&state="+encodeURIComponent(state));
+  }
+  // If Twitch just redirected back to this page, consume the fragment
+  // NOW (before the generic login restore below can see it): the token
+  // is only accepted when its state matches the one this tab sent, it
+  // is stored under the gate's own key, and the fragment is removed
+  // from the address bar / history either way.
+  var gateFragmentToken="";
+  (function(){
+    var hash=location.hash||"";
+    if(!/access_token=|error=/.test(hash)) return;
+    var tm=/access_token=([a-z0-9]+)/i.exec(hash);
+    var sm=/[?&#]state=([^&]+)/.exec("#"+hash.replace(/^#/,""));
+    var em=/error=([^&]+)/.exec(hash);
+    var savedState="";
+    try{
+      savedState=sessionStorage.getItem(GATE_STATE_KEY)||"";
+      sessionStorage.removeItem(GATE_STATE_KEY);
+    }catch(e){}
+    try{ history.replaceState(null, "", location.pathname+location.search); }catch(e){}
+    if(tm){
+      if(savedState && sm && decodeURIComponent(sm[1])===savedState){
+        gateFragmentToken=tm[1];
+        gateSaveToken(gateFragmentToken);
+      } else {
+        gateFragmentError="認証の確認ができませんでした。もう一度「Twitchで認証」を押してください。";
+      }
+    } else if(em){
+      gateFragmentError="Twitchの認証がキャンセルされました。";
+    }
+  })();
+  function gatePass(){
+    document.body.classList.remove("gate-locked");
+    gateScreenEl.hidden=true;
+    // hand the gate token to the existing chat login, so every
+    // logged-in feature works without any manual token entry
+    authUserEl.value=gateUser.login;
+    authTokenEl.value=gateToken;
+    authClientIdEl.value=GATE_CLIENT_ID;
+    setAuthMsg("サブスク確認OK： @"+gateUser.login+" としてログインしました。そのまま自動で接続します。", "ok");
+    updateAuthUI();
+    validateToken(true);
+  }
+  function gateVerify(token){
+    gateShow("checking");
+    gateHelix("/users", token).then(function(res){
+      if(res.status===401) throw { gateKind:"expired" };
+      if(res.status!==200) throw { gateKind:"network" };
+      var u=res.j.data && res.j.data[0];
+      if(!u) throw { gateKind:"network" };
+      gateUser={ id:u.id, login:(u.login||"").toLowerCase() };
+      if(gateUser.login===GATE_CHANNEL_LOGIN) return true; // the broadcaster always passes
+      return gateHelix("/subscriptions/user?broadcaster_id="+GATE_BROADCASTER_ID+"&user_id="+encodeURIComponent(u.id), token)
+        .then(function(r2){
+          if(r2.status===200) return true;
+          if(r2.status===404) return false;
+          if(r2.status===401) throw { gateKind:"expired" };
+          throw { gateKind:"network" };
+        });
+    }).then(function(passed){
+      if(passed) gatePass();
+      else { gateBlockedMsgEl.textContent=""; gateShow("blocked"); }
+    }).catch(function(err){
+      if(err && err.gateKind==="expired"){
+        gateToken=""; gateSaveToken("");
+        gateLoginMsgEl.textContent="トークンの有効期限が切れました。もう一度認証してください。";
+        gateShow("login");
+      } else {
+        gateLoginMsgEl.textContent="確認中に通信エラーが発生しました。少し待ってから「再確認」を押してください。";
+        gateShow("login");
+      }
+    });
+  }
+  $("gateAuthBtn").addEventListener("click", gateStartAuth);
+  gateRetryBtn.addEventListener("click", function(){ if(gateToken) gateVerify(gateToken); });
+  $("gateRecheckBtn").addEventListener("click", function(){
+    if(gateToken) gateVerify(gateToken); else gateShow("login");
+  });
+  $("gateSwitchBtn").addEventListener("click", function(){
+    gateToken=""; gateSaveToken(""); gateUser=null;
+    gateLoginMsgEl.textContent="";
+    gateShow("login");
+  });
+  var gateLogoutBtn=$("gateLogoutBtn");
+  if(gateLogoutBtn){
+    gateLogoutBtn.addEventListener("click", function(){
+      gateSaveToken("");
+      clearLoginStore();
+      if(ws) disconnect(false);
+      location.reload();
+    });
+  }
+  gateToken = gateFragmentToken || gateLoadToken();
+  if(gateToken){
+    gateVerify(gateToken);
+  } else {
+    gateShow("login");
+    if(gateFragmentError) gateLoginMsgEl.textContent=gateFragmentError;
+  }
+
+  // Restore the login saved in this browser (if any) and, when a token is
+  // present, go straight through validation into a logged-in connection —
+  // opening the page is all the user has to do. Skipped when Twitch just
+  // redirected back with a fresh token in the URL fragment (handled below).
+  // In this web edition the subscriber gate above owns startup instead:
+  // it verifies first and only then applies the login and connects.
+  (function(){
+    if(GATE_MODE) return;
+    var saved=loadLogin();
+    if(!saved) return;
+    if(saved.user) authUserEl.value=saved.user;
+    if(saved.clientId) authClientIdEl.value=saved.clientId;
+    if(saved.redirect) authRedirectEl.value=saved.redirect;
+    if(saved.channel) channelInput.value=saved.channel;
+    if(saved.token && !/access_token=/i.test(location.hash||"")){
+      authTokenEl.value=saved.token;
+      // do not pop the login settings overlay open on every page load —
+      // restoration and auto-connection happen silently in the background
+      setAuthMsg("保存済みのログインを復元しました。そのまま自動でチェックとログイン接続を行います。", "ok");
+      updateAuthUI();
+      validateToken(true);
+    }
+  })();
+  // If Twitch redirected back to this page with a token in the URL fragment,
+  // pick it up and go straight through validation into a logged-in connection.
+  // In this web edition the subscriber gate above has already consumed
+  // the fragment (with its state check), so this stays a no-op.
+  (function(){
+    if(GATE_MODE) return;
+    var m=/access_token=([a-z0-9]+)/i.exec(location.hash||"");
+    if(m){
+      authTokenEl.value=m[1];
+      setAuthMsg("Twitchから戻ってきました。そのまま自動でチェックとログイン接続を行います。", "ok");
+      try{ history.replaceState(null, "", location.pathname+location.search); }catch(e){}
+      updateAuthUI();
+      validateToken(true);
+    }
+  })();
+  updateAuthUI();
+
+  /* ---------- persist every toolbar / display setting on change ---------- */
+  [channelInput, filterInput, ngInput, fontRange].forEach(function(el){
+    if(el) el.addEventListener("input", saveSettings);
+  });
+  [autoScrollChk, noticeChk, joinChk].forEach(function(el){
+    if(el) el.addEventListener("change", saveSettings);
+  });
+  ["translateChk","statRange","focusPosSel"].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el){ el.addEventListener("change", saveSettings); el.addEventListener("input", saveSettings); }
+  });
+  // if translation was restored ON, translate comments already on screen is
+  // handled for new comments via the body class; nothing else needed here.
+
+  themeBtn.addEventListener("click", function(){
+    var cur=document.documentElement.getAttribute("data-theme");
+    var next = cur==="dark" ? "light" : (cur==="light" ? "" : "dark");
+    if(next) document.documentElement.setAttribute("data-theme", next);
+    else document.documentElement.removeAttribute("data-theme");
+    saveSettings();
+  });
+})();
+</script>
+</body>
+</html>
