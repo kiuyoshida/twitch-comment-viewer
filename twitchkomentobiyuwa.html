@@ -132,6 +132,29 @@
     border-radius:7px; padding:4px 6px; font-size:13px; font-family:inherit;
   }
   .stat b{color:var(--text); font-variant-numeric:tabular-nums}
+  /* ---------- stats block (title row + numbers row) ---------- */
+  /* Always a full-width block at the end of the toolbar, on rows of
+     its own — the title and the numbers never share a line with the
+     settings buttons above them. Row 1 is the connected stream's
+     title, row 2 is the numbers （同接 / 視聴回数 / 10分アクティブ /
+     コメント / 接続時間）. */
+  .stats-block{
+    flex:0 0 100%; min-width:0; margin-top:2px; padding-top:7px;
+    border-top:1px solid var(--line);
+    display:flex; flex-direction:column; gap:3px;
+  }
+  /* connected stream's title: one line; long titles truncate with an
+     ellipsis (the full title is in the tooltip) */
+  #authStreamTitle{
+    font-size:13.5px; font-weight:700; color:var(--text); line-height:1.45;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  #authStreamTitle[hidden]{display:none !important}
+  #authStreamTitle.offline{color:var(--muted); font-weight:400}
+  .stats-row{
+    display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline;
+    justify-content:flex-end;
+  }
   .mini-btn{
     border:1px solid var(--line); background:var(--panel-2); color:var(--text);
     border-radius:7px; padding:4px 10px; font-size:12.5px; font-weight:600; min-height:2.25rem;
@@ -403,16 +426,9 @@
   .auth-body[hidden]{display:none}
   #authState{font-size:12px; font-weight:600; color:var(--muted)}
   #authState.ok{color:var(--ok)}
-  /* connected stream's title, shown in the login bar right beside the
-     logged-in ID: one compact line, long titles truncate with an
-     ellipsis (the full title is in the tooltip) */
-  #authStreamTitle{
-    font-size:12px; font-weight:600; color:var(--text);
-    flex:0 1 auto; min-width:0; max-width:min(560px,62vw);
-    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  }
-  #authStreamTitle[hidden]{display:none !important}
-  #authStreamTitle.offline{color:var(--muted); font-weight:400}
+  /* the connected stream's title (#authStreamTitle) is styled with
+     the stats block up in the toolbar section: it now sits on the row
+     above the stats numbers, not beside the logged-in ID here */
   /* #authBody itself is the overlay (see .settings-overlay above); the
      flex column layout lives on its inner .settings-content instead */
   .auth-body{width:100%}
@@ -584,6 +600,11 @@
   body.focus-mode .toolbar > .filterbox{display:none !important}
   body.focus-mode .toolbar .stat{font-size:var(--stat-size)}
   body.focus-mode .toolbar .grow{display:none}
+  /* in focus mode the stats block IS the bar: drop its divider, and
+     align the numbers row with the chosen bar position */
+  body.focus-mode .stats-block{border-top:0; margin-top:0; padding-top:0}
+  body.focus-mode.pos-tl .stats-row,
+  body.focus-mode.pos-bl .stats-row{justify-content:flex-start}
   /* stats-bar position in focus mode (chosen with the 数字バーの位置 setting).
      Top positions keep the slim bar in flow above the chat. Bottom positions
      dock the bar in flow BELOW the chat (flex order), so the chat area simply
@@ -646,6 +667,10 @@
     background:var(--panel); border:1px solid var(--line); border-radius:16px;
     box-shadow:var(--shadow); width:min(460px,100%); margin:auto 0; flex:none;
     padding:26px 24px 22px; text-align:center;
+    /* never taller than the screen: on a short window the card itself
+       scrolls, so the login screen is never clipped or hidden */
+    max-height:calc(100vh - 56px); max-height:calc(100dvh - 56px);
+    overflow-y:auto;
   }
   .gate-card svg{display:block; margin:0 auto 10px}
   .gate-card h1{font-size:19px; margin:0 0 12px; line-height:1.5}
@@ -657,6 +682,21 @@
   .gate-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
   .gate-actions .btn{flex:1 1 auto}
   .gate-checking{padding:14px 0 8px; font-size:15px; color:var(--muted)}
+  /* small windows: the login (gate) card and the settings / auth
+     panels hug the screen edges and scroll inside themselves, so
+     nothing is ever hidden off-screen */
+  @media (max-width:560px){
+    #gateScreen{padding:14px 10px}
+    .gate-card{padding:20px 16px 18px; max-height:calc(100vh - 28px); max-height:calc(100dvh - 28px)}
+  }
+  @media (max-height:560px){
+    #gateScreen{padding:10px}
+    .gate-card{margin-top:0; margin-bottom:0; padding:18px 18px 16px; max-height:calc(100vh - 20px); max-height:calc(100dvh - 20px)}
+    .settings-overlay{padding:10px 8px}
+    .settings-panel{max-height:calc(100vh - 20px); max-height:calc(100dvh - 20px)}
+    #userCard{padding:10px 8px}
+    .uc-panel{max-height:calc(100vh - 20px); max-height:calc(100dvh - 20px)}
+  }
   @media (max-width:560px){
     .brand small{display:none}
     .brand h1{font-size:15px}
@@ -716,7 +756,7 @@
 </header>
 
 <div class="authbar">
-  <button class="auth-toggle" id="authToggle" type="button" aria-expanded="false" aria-controls="authBody"><span class="chev" aria-hidden="true">▸</span> ログイン（任意）— 自分として送信・モデレーション・参加者リスト <span id="authState">未ログイン（匿名で接続します）</span><span id="authStreamTitle" hidden></span></button>
+  <button class="auth-toggle" id="authToggle" type="button" aria-expanded="false" aria-controls="authBody"><span class="chev" aria-hidden="true">▸</span> ログイン（任意）— 自分として送信・モデレーション・参加者リスト <span id="authState">未ログイン（匿名で接続します）</span></button>
 </div>
 
 <div class="auth-body settings-overlay" id="authBody" hidden>
@@ -831,12 +871,16 @@
   <button class="mini-btn" id="badgeCfgBtn" type="button" aria-expanded="false" aria-controls="badgeBody" title="表示するバッジの種類を選べます（選んだ内容は保存されます）">🏅 バッジ設定</button>
   <button class="mini-btn" id="soundCfgBtn" type="button" aria-expanded="false" aria-controls="soundBody" title="初コメ／今日初／サブスク／ギフト／ビッツ／引き換えなどのときに鳴る効果音の種類・音量・音源ファイルを設定します（設定は保存されます）">🔔 効果音設定</button>
   <button class="mini-btn" id="transferBtn" type="button" aria-expanded="false" aria-controls="transferBody" title="設定をファイルに書き出したり、書き出した設定を読み込んだりします。ダウンロードでファイル名が変わって設定が引き継がれないときに使います">💾 設定の移行</button>
-  <span class="grow"></span>
-  <span class="stat" title="現在の視聴者数（同接）。Twitchのサイトに表示される赤い数字と同じ値を取得します（ログイン時は公式APIが優先）。約30秒ごとに更新。動画を見ている人が対象で、チャットだけの接続やボットはTwitch側でも数に含まれません">同接 <b id="viewerCount">—</b></span>
-  <span class="stat" title="配信中のアーカイブ（過去配信）に付く視聴回数そのものです。Twitch側が集計した数字をそのまま、約60秒ごとに取得して表示します。Twitch側の集計はまとめて更新されるため、数字は階段状に増え、実際の視聴より遅れて反映されます。配信が終わったあとも、アーカイブが再生されるたびに増え続けます。アーカイブ保存がOFFのチャンネルでは表示されません">視聴回数 <b id="viewTotal">—</b></span>
-  <span class="stat" title="直近10分間にコメントした人数（同じ人は1人として数えます。過去コメント分も時刻が10分以内なら含みます）">10分アクティブ <b id="activeCount">0人</b></span>
-  <span class="stat">コメント <b id="msgCount">0</b></span>
-  <span class="stat">接続時間 <b id="elapsed">--:--</b></span>
+  <div class="stats-block">
+    <div id="authStreamTitle" hidden></div>
+    <div class="stats-row">
+      <span class="stat" title="現在の視聴者数（同接）。Twitchのサイトに表示される赤い数字と同じ値を取得します（ログイン時は公式APIが優先）。約30秒ごとに更新。動画を見ている人が対象で、チャットだけの接続やボットはTwitch側でも数に含まれません">同接 <b id="viewerCount">—</b></span>
+      <span class="stat" title="配信中のアーカイブ（過去配信）に付く視聴回数そのものです。Twitch側が集計した数字をそのまま、約60秒ごとに取得して表示します。Twitch側の集計はまとめて更新されるため、数字は階段状に増え、実際の視聴より遅れて反映されます。配信が終わったあとも、アーカイブが再生されるたびに増え続けます。アーカイブ保存がOFFのチャンネルでは表示されません">視聴回数 <b id="viewTotal">—</b></span>
+      <span class="stat" title="直近10分間にコメントした人数（同じ人は1人として数えます。過去コメント分も時刻が10分以内なら含みます）">10分アクティブ <b id="activeCount">0人</b></span>
+      <span class="stat">コメント <b id="msgCount">0</b></span>
+      <span class="stat">接続時間 <b id="elapsed">--:--</b></span>
+    </div>
+  </div>
 </div>
 
 <div class="badge-body settings-overlay" id="badgeBody" hidden>
@@ -1126,7 +1170,7 @@
   <span>名前をタップして開くユーザーカードでは、リスナーごとにコメントの背景色をカラーパレット（プリセット＋好きな色）から変更できます。選んだ色は保存され、その人のコメント行の背景に付きます。「目立たせる」の色枠とは別々に使えます</span>
   <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
-  <span>ブラウザ版 v2.4（WEB公開版）</span>
+  <span>ブラウザ版 v2.5（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1156,8 +1200,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="2.4";
+  var APP_VERSION="2.5";
   var CHANGELOG={
+    "2.5":{
+      features:["配信タイトルを、同接などの数字の上の行に出すようにした"],
+      fixes:["画面が小さいときに、ログイン画面が隠れないようにした"]
+    },
     "2.4":{
       features:["ログイン中のIDの横に、接続中の配信タイトルを表示するようにした"],
       fixes:[]
@@ -2274,10 +2322,10 @@
     if(viewsTimer){ clearInterval(viewsTimer); viewsTimer=null; }
   }
 
-  /* ---------- stream title next to the logged-in ID ---------- */
-  // The current title of the connected channel's stream, shown in the
-  // login bar right beside the logged-in ID (#authStreamTitle, next to
-  // #authState). Fetched over the same no-login public GraphQL route as
+  /* ---------- stream title above the stats numbers ---------- */
+  // The current title of the connected channel's stream, shown on the
+  // row above the stats numbers in the toolbar's stats block
+  // (#authStreamTitle). Fetched over the same no-login public GraphQL route as
   // the viewer count (user.stream.title; broadcastTitle is tried as the
   // fallback field name), refreshed on the same ~30s cadence while
   // connected, and re-fetched whenever the connected channel changes.
