@@ -89,7 +89,6 @@
   .brand{display:flex; align-items:center; gap:9px; margin-right:2px}
   .brand svg{flex:none}
   .brand h1{font-size:17px; margin:0; letter-spacing:.01em; white-space:nowrap}
-  .brand small{display:block; font-size:11px; color:var(--muted); font-weight:400; margin-top:1px}
   .connect{display:flex; gap:8px; flex:1 1 340px; min-width:0}
   .channel-wrap{
     display:flex; align-items:center; flex:1; min-width:0;
@@ -101,6 +100,14 @@
     flex:1; min-width:0; border:0; background:transparent; color:var(--text);
     font-size:16px; padding:8px 2px; outline:none;
   }
+  /* while connected, the channel field swaps the # + ID input for the
+     live stream title (see renderStreamTitle); one line, long titles
+     truncate with an ellipsis (the full title is in the tooltip) */
+  #channelTitle{
+    flex:1; min-width:0; color:var(--text); font-size:16px; font-weight:700;
+    padding:8px 2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  #channelTitle[hidden], #channelInput[hidden], #channelHash[hidden]{display:none !important}
   .btn{
     border:1.5px solid var(--line); background:var(--panel); color:var(--text);
     border-radius:9px; padding:7px 14px; font-size:14px; font-weight:700;
@@ -132,29 +139,29 @@
     border-radius:7px; padding:4px 6px; font-size:13px; font-family:inherit;
   }
   .stat b{color:var(--text); font-variant-numeric:tabular-nums}
-  /* ---------- stats block (title row + numbers row) ---------- */
-  /* Always a full-width block at the end of the toolbar, on rows of
-     its own — the title and the numbers never share a line with the
-     settings buttons above them. Row 1 is the connected stream's
-     title, row 2 is the numbers （同接 / 視聴回数 / 10分アクティブ /
-     コメント / 接続時間）. */
+  /* ---------- stats block (numbers only) ---------- */
+  /* A full-width block of its own at the end of the toolbar: the
+     numbers （同接 / 視聴回数 / 10分アクティブ / コメント / 接続時間）
+     never share a line with the settings buttons above them. With a
+     bottom 数字バーの位置 in normal mode, the block is moved out of
+     the toolbar and docked under the chat instead (.stats-docked,
+     see placeStatsBlock). */
   .stats-block{
     flex:0 0 100%; min-width:0; margin-top:2px; padding-top:7px;
     border-top:1px solid var(--line);
     display:flex; flex-direction:column; gap:3px;
   }
-  /* connected stream's title: one line; long titles truncate with an
-     ellipsis (the full title is in the tooltip) */
-  #authStreamTitle{
-    font-size:13.5px; font-weight:700; color:var(--text); line-height:1.45;
-    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  .stats-block.stats-docked{
+    flex:0 0 auto; margin-top:0; padding:7px 14px 9px;
+    background:var(--panel);
   }
-  #authStreamTitle[hidden]{display:none !important}
-  #authStreamTitle.offline{color:var(--muted); font-weight:400}
   .stats-row{
     display:flex; flex-wrap:wrap; gap:4px 16px; align-items:baseline;
     justify-content:flex-end;
   }
+  /* left positions left-align the numbers (right is the default) */
+  body.pos-tl .stats-row,
+  body.pos-bl .stats-row{justify-content:flex-start}
   .mini-btn{
     border:1px solid var(--line); background:var(--panel-2); color:var(--text);
     border-radius:7px; padding:4px 10px; font-size:12.5px; font-weight:600; min-height:2.25rem;
@@ -426,9 +433,8 @@
   .auth-body[hidden]{display:none}
   #authState{font-size:12px; font-weight:600; color:var(--muted)}
   #authState.ok{color:var(--ok)}
-  /* the connected stream's title (#authStreamTitle) is styled with
-     the stats block up in the toolbar section: it now sits on the row
-     above the stats numbers, not beside the logged-in ID here */
+  /* the connected stream's title is shown in the header's channel
+     field (see #channelTitle), not beside the logged-in ID here */
   /* #authBody itself is the overlay (see .settings-overlay above); the
      flex column layout lives on its inner .settings-content instead */
   .auth-body{width:100%}
@@ -600,11 +606,9 @@
   body.focus-mode .toolbar > .filterbox{display:none !important}
   body.focus-mode .toolbar .stat{font-size:var(--stat-size)}
   body.focus-mode .toolbar .grow{display:none}
-  /* in focus mode the stats block IS the bar: drop its divider, and
-     align the numbers row with the chosen bar position */
+  /* in focus mode the stats block IS the bar: drop its divider (the
+     numbers-row alignment follows the general pos-* rules above) */
   body.focus-mode .stats-block{border-top:0; margin-top:0; padding-top:0}
-  body.focus-mode.pos-tl .stats-row,
-  body.focus-mode.pos-bl .stats-row{justify-content:flex-start}
   /* stats-bar position in focus mode (chosen with the 数字バーの位置 setting).
      Top positions keep the slim bar in flow above the chat. Bottom positions
      dock the bar in flow BELOW the chat (flex order), so the chat area simply
@@ -698,7 +702,6 @@
     .uc-panel{max-height:calc(100vh - 20px); max-height:calc(100dvh - 20px)}
   }
   @media (max-width:560px){
-    .brand small{display:none}
     .brand h1{font-size:15px}
     header{padding:8px 188px 8px 10px}
     .toolbar{padding:6px 10px}
@@ -739,12 +742,13 @@
 <header>
   <div class="brand">
     <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="#9146ff" d="M4.3 1.5 1.8 6.1v15.4h6.1v2.5h2.9l2.4-2.5h3.9L21.9 17V1.5H4.3zm15.6 14.3-2.8 2.9h-5.2l-2.2 2.2v-2.2H5.6V3.9h14.3v11.9zM17 7.1h-1.9v5.4H17V7.1zm-5.1 0H10v5.4h1.9V7.1z"/></svg>
-    <h1>Twitchコメントビューワー<small>kiu_yoshida のサブスクライバー限定</small></h1>
+    <h1>Twitchコメントビューワー</h1>
   </div>
   <div class="connect">
     <div class="channel-wrap">
-      <span>#</span>
+      <span id="channelHash">#</span>
       <input id="channelInput" type="text" value="kiu_yoshida" placeholder="チャンネル名（例: kiu_yoshida）" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="チャンネル名" />
+      <span id="channelTitle" hidden></span>
     </div>
     <button class="btn btn-primary" id="connectBtn" type="button">接続する</button>
     <button class="btn btn-danger" id="disconnectBtn" type="button" disabled>切断</button>
@@ -855,10 +859,10 @@
     <input type="range" id="statRange" min="12" max="30" step="1" value="20" aria-label="数字の文字サイズ" />
     <span id="statVal">20px</span>
   </label>
-  <label title="「コメントだけ表示」のとき、数字バー（同接・アクティブ数など）を表示する位置">数字バーの位置
-    <select id="focusPosSel" aria-label="コメントだけ表示のときの数字バーの位置">
-      <option value="tr" selected>右上</option>
-      <option value="tl">左上</option>
+  <label title="数字バー（同接・アクティブ数など）を表示する位置（通常表示・コメントだけ表示の両方に効きます）">数字バーの位置
+    <select id="focusPosSel" aria-label="数字バーの位置">
+      <option value="tr">右上</option>
+      <option value="tl" selected>左上</option>
       <option value="br">右下</option>
       <option value="bl">左下</option>
     </select>
@@ -872,7 +876,6 @@
   <button class="mini-btn" id="soundCfgBtn" type="button" aria-expanded="false" aria-controls="soundBody" title="初コメ／今日初／サブスク／ギフト／ビッツ／引き換えなどのときに鳴る効果音の種類・音量・音源ファイルを設定します（設定は保存されます）">🔔 効果音設定</button>
   <button class="mini-btn" id="transferBtn" type="button" aria-expanded="false" aria-controls="transferBody" title="設定をファイルに書き出したり、書き出した設定を読み込んだりします。ダウンロードでファイル名が変わって設定が引き継がれないときに使います">💾 設定の移行</button>
   <div class="stats-block">
-    <div id="authStreamTitle" hidden></div>
     <div class="stats-row">
       <span class="stat" title="現在の視聴者数（同接）。Twitchのサイトに表示される赤い数字と同じ値を取得します（ログイン時は公式APIが優先）。約30秒ごとに更新。動画を見ている人が対象で、チャットだけの接続やボットはTwitch側でも数に含まれません">同接 <b id="viewerCount">—</b></span>
       <span class="stat" title="配信中のアーカイブ（過去配信）に付く視聴回数そのものです。Twitch側が集計した数字をそのまま、約60秒ごとに取得して表示します。Twitch側の集計はまとめて更新されるため、数字は階段状に増え、実際の視聴より遅れて反映されます。配信が終わったあとも、アーカイブが再生されるたびに増え続けます。アーカイブ保存がOFFのチャンネルでは表示されません">視聴回数 <b id="viewTotal">—</b></span>
@@ -1078,7 +1081,7 @@
       URL（<code>twitch.tv/チャンネル名</code>）を貼っても大丈夫です。</p>
       <p>名前をタップすると、その人のユーザーカード（この配信でのコメント一覧・累計回数・今日初／初コメかどうか・入室中なら滞在時間）が開きます。カードの中から、その人のコメントを色枠で目立たせることもできます。<br />
       自分のチャンネル名を含むコメント（メンション）は黄色くハイライトされます。</p>
-      <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、「コメントだけ表示」のときの数字バーの位置は「数字バーの位置」で変えられます。</p>
+      <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、数字バーの位置は「数字バーの位置」で変えられます。</p>
       <p>接続すると過去のコメントも最大30件まで遡って表示します。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
       <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
       <p>入退室だけ見たいときは「入退室を別窓で開く」で専用の小さいウィンドウに出せます。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・接続時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
@@ -1170,7 +1173,7 @@
   <span>名前をタップして開くユーザーカードでは、リスナーごとにコメントの背景色をカラーパレット（プリセット＋好きな色）から変更できます。選んだ色は保存され、その人のコメント行の背景に付きます。「目立たせる」の色枠とは別々に使えます</span>
   <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
-  <span>ブラウザ版 v2.5（WEB公開版）</span>
+  <span>ブラウザ版 v2.6（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1187,7 +1190,7 @@
       pauseBtn=$("pauseBtn"), clearBtn=$("clearBtn"), jumpBtn=$("jumpBtn"), themeBtn=$("themeBtn"),
       viewerCountEl=$("viewerCount"), activeCountEl=$("activeCount"), viewTotalEl=$("viewTotal");
   var authUserEl=$("authUser"), authTokenEl=$("authToken"), authClientIdEl=$("authClientId"),
-      authRedirectEl=$("authRedirect"), authStateEl=$("authState"), authStreamTitleEl=$("authStreamTitle"), authMsgEl=$("authMsg"),
+      authRedirectEl=$("authRedirect"), authStateEl=$("authState"), channelTitleEl=$("channelTitle"), channelHashEl=$("channelHash"), authMsgEl=$("authMsg"),
       authBodyEl=$("authBody"), authToggleEl=$("authToggle"), sendBarEl=$("sendBar"), sendInputEl=$("sendInput"),
       sendAsEl=$("sendAs"), sendBtnEl=$("sendBtn"), modBarEl=$("modBar"), modTargetEl=$("modTarget"),
       chattersBtn=$("chattersBtn"), chattersPanel=$("chattersPanel"), chattersListEl=$("chattersList"),
@@ -1200,8 +1203,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="2.5";
+  var APP_VERSION="2.6";
   var CHANGELOG={
+    "2.6":{
+      features:["配信タイトルを、画面の上の接続先の所に出すようにした（接続中はタイトル表示になる）"],
+      fixes:["数字バーの位置設定が、通常の表示でも効くようにした（最初の位置は左上）"]
+    },
     "2.5":{
       features:["配信タイトルを、同接などの数字の上の行に出すようにした"],
       fixes:["画面が小さいときに、ログイン画面が隠れないようにした"]
@@ -1322,7 +1329,7 @@
           filter:filterInput.value, ng:ngInput.value,
           fontSize:fontRange.value,
           statSize: sr ? sr.value : "20",
-          focusPos: fp ? fp.value : "tr",
+          focusPos: fp ? fp.value : "tl",
           theme:document.documentElement.getAttribute("data-theme")||"",
           colOrder:colOrder.slice(), colWidths:Object.assign({}, colWidths),
           badgeShow:Object.assign({}, badgeShow),
@@ -1380,11 +1387,11 @@
       document.documentElement.style.setProperty("--stat-size", ss+"px");
     }
     var fp=g("focusPosSel");
-    if(fp && ["tr","tl","br","bl"].indexOf(s.focusPos)!==-1){
-      fp.value=s.focusPos;
-      document.body.classList.remove("pos-tr","pos-tl","pos-br","pos-bl");
-      document.body.classList.add("pos-"+s.focusPos);
-    }
+    // a saved position is the user's own choice and is kept as-is;
+    // the new 左上 default only reaches people with nothing saved
+    // (the select itself starts on 左上 — see applyStatsPosition)
+    if(fp && ["tr","tl","br","bl"].indexOf(s.focusPos)!==-1) fp.value=s.focusPos;
+    applyStatsPosition();
     if(s.theme==="dark" || s.theme==="light") document.documentElement.setAttribute("data-theme", s.theme);
     else if(s.theme==="") document.documentElement.removeAttribute("data-theme");
     if(Array.isArray(s.colOrder)){
@@ -2322,37 +2329,35 @@
     if(viewsTimer){ clearInterval(viewsTimer); viewsTimer=null; }
   }
 
-  /* ---------- stream title above the stats numbers ---------- */
-  // The current title of the connected channel's stream, shown on the
-  // row above the stats numbers in the toolbar's stats block
-  // (#authStreamTitle). Fetched over the same no-login public GraphQL route as
-  // the viewer count (user.stream.title; broadcastTitle is tried as the
-  // fallback field name), refreshed on the same ~30s cadence while
-  // connected, and re-fetched whenever the connected channel changes.
-  // Offline shows a short "（配信していません）" instead of a title;
-  // while disconnected (or before the first fetch answers) the title
-  // part is not shown at all.
+  /* ---------- stream title in the header channel field ---------- */
+  // While connected, the header's channel field (the # + ID box next
+  // to the brand) swaps from the target channel ID to the connected
+  // stream's title; disconnecting puts the ID back, and so does a
+  // channel whose title cannot be shown (offline, or before the first
+  // fetch answers) — the input itself is only hidden, never rewritten,
+  // so the saved channel and the next connect keep using the ID.
+  // Fetched over the same no-login public GraphQL route as the viewer
+  // count (user.stream.title; broadcastTitle is tried as the fallback
+  // field name), refreshed on the same ~30s cadence while connected,
+  // and re-fetched whenever the connected channel changes.
   var streamTitleTimer=null;
   var streamTitleState={ channel:"", title:null }; // title: live title string, or null
   var streamTitleKnown=false; // false until the first fetch for this channel answers
   function renderStreamTitle(){
-    if(!authStreamTitleEl) return;
-    if(!channel || streamTitleState.channel!==channel || !streamTitleKnown){
-      authStreamTitleEl.hidden=true;
-      authStreamTitleEl.textContent="";
-      authStreamTitleEl.removeAttribute("title");
-      authStreamTitleEl.classList.remove("offline");
-      return;
-    }
-    authStreamTitleEl.hidden=false;
-    if(streamTitleState.title){
-      authStreamTitleEl.textContent="配信: "+streamTitleState.title;
-      authStreamTitleEl.title="接続中の配信タイトル: "+streamTitleState.title;
-      authStreamTitleEl.classList.remove("offline");
+    if(!channelTitleEl) return;
+    var show = !!channel && streamTitleState.channel===channel && streamTitleKnown && !!streamTitleState.title;
+    if(show){
+      channelTitleEl.textContent=streamTitleState.title;
+      channelTitleEl.title="接続中の配信タイトル: "+streamTitleState.title;
+      channelTitleEl.hidden=false;
+      channelInput.hidden=true;
+      if(channelHashEl) channelHashEl.hidden=true;
     } else {
-      authStreamTitleEl.textContent="（配信していません）";
-      authStreamTitleEl.title="接続中のチャンネル #"+channel+" は現在配信していません";
-      authStreamTitleEl.classList.add("offline");
+      channelTitleEl.hidden=true;
+      channelTitleEl.textContent="";
+      channelTitleEl.removeAttribute("title");
+      channelInput.hidden=false;
+      if(channelHashEl) channelHashEl.hidden=false;
     }
   }
   function setStreamTitle(forChannel, title){
@@ -3921,7 +3926,7 @@
     wrap.appendChild(clearB);
   }
 
-  /* ---------- stat size + focus-mode stats-bar position ---------- */
+  /* ---------- stat size ---------- */
   var statRange=$("statRange"), statVal=$("statVal");
   if(statRange){
     statRange.addEventListener("input", function(){
@@ -3929,18 +3934,50 @@
       statVal.textContent=statRange.value+"px";
     });
   }
+  /* ---------- stats-bar position (normal + focus mode) ---------- */
+  // The 数字バーの位置 setting drives the body pos-* class in BOTH
+  // modes: left/right choose the numbers' alignment, and in normal
+  // mode a bottom position also docks the stats block under the chat.
+  // (In focus mode the whole toolbar docks instead, so the block
+  // stays inside it there.) Default is 左上 (tl).
+  function placeStatsBlock(){
+    var block=document.querySelector(".stats-block");
+    if(!block) return;
+    var bottom=document.body.classList.contains("pos-bl")||document.body.classList.contains("pos-br");
+    if(bottom && !document.body.classList.contains("focus-mode")){
+      var mainEl=document.querySelector("main");
+      if(mainEl && block.parentNode!==document.body){
+        mainEl.parentNode.insertBefore(block, mainEl.nextSibling);
+      }
+      block.classList.add("stats-docked");
+    } else {
+      var toolbar=document.querySelector(".toolbar");
+      if(toolbar && block.parentNode!==toolbar) toolbar.appendChild(block);
+      block.classList.remove("stats-docked");
+    }
+  }
+  function applyStatsPosition(){
+    var fp=$("focusPosSel");
+    var pos=(fp && ["tr","tl","br","bl"].indexOf(fp.value)!==-1) ? fp.value : "tl";
+    document.body.classList.remove("pos-tr","pos-tl","pos-br","pos-bl");
+    document.body.classList.add("pos-"+pos);
+    placeStatsBlock();
+  }
   var focusPosSel=$("focusPosSel");
   if(focusPosSel){
-    focusPosSel.addEventListener("change", function(){
-      document.body.classList.remove("pos-tr","pos-tl","pos-br","pos-bl");
-      document.body.classList.add("pos-"+focusPosSel.value);
-    });
+    focusPosSel.addEventListener("change", function(){ applyStatsPosition(); });
+    // normalise on load: restores the block's place for a saved bottom
+    // position, and gives first-run users the 左上 default
+    applyStatsPosition();
   }
 
   /* ---------- focus mode: one button hides everything but the chat ---------- */
   var focusBtn=$("focusBtn"), focusExitBtn=$("focusExitBtn");
   function setFocusMode(on){
     document.body.classList.toggle("focus-mode", on);
+    // the stats block lives inside the toolbar in focus mode and (for
+    // bottom positions) under the chat in normal mode — move it back
+    placeStatsBlock();
     focusBtn.setAttribute("aria-pressed", on?"true":"false");
     // focusBtn (コメントだけ表示) and focusExitBtn (元に戻す) share the
     // same fixed top-right dock in the CSS, so no label swap is needed
