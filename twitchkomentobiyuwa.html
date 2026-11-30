@@ -181,6 +181,49 @@
 
   /* ---------- chat ---------- */
   main{flex:1; display:flex; flex-direction:column; min-height:0; width:100%; min-width:0}
+
+  /* ---------- stream + chat split layout ---------- */
+  /* #stage wraps the stream pane and <main> (the chat). Normally the
+     pane is hidden and the chat fills the stage exactly as before.
+     In stream mode (body.stream-mode) the pane shows the live Twitch
+     player beside the chat, like the Twitch watch page: video on the
+     left, comments on the right. body.stream-swapped flips the two
+     sides (comments left / video right). On narrow screens the two
+     stack vertically instead (video on top, or on the bottom when
+     swapped), so nothing ever scrolls sideways. */
+  #stage{flex:1; display:flex; min-height:0; width:100%; min-width:0}
+  #streamPane{display:none}
+  body.stream-mode #streamPane{
+    display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0;
+    background:#000;
+  }
+  body.stream-mode main{flex:0 1 430px; min-width:300px; width:auto}
+  body.stream-mode.stream-swapped #stage{flex-direction:row-reverse}
+  .stream-frame{position:relative; flex:1 1 auto; min-height:0; background:#000}
+  .stream-frame iframe{position:absolute; inset:0; width:100%; height:100%; border:0; display:block}
+  .stream-placeholder{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    padding:18px; text-align:center; color:#adadb8; font-size:14px; line-height:1.8;
+    background:#0e0e10;
+  }
+  .stream-placeholder[hidden]{display:none !important}
+  .stream-meta{
+    flex:none; display:flex; align-items:center; gap:10px; padding:8px 12px;
+    background:var(--panel); border-top:1px solid var(--line); font-size:13.5px; min-width:0;
+  }
+  .stream-chan{font-weight:800; white-space:nowrap}
+  .stream-title{color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0}
+  .stream-meta a{color:var(--accent); font-weight:700; white-space:nowrap; text-decoration:none}
+  .stream-meta a:hover{text-decoration:underline}
+  /* the swap button only makes sense while the stream is shown */
+  #swapBtn[disabled]{opacity:.45; cursor:default}
+  @media (max-width:900px){
+    body.stream-mode #stage{flex-direction:column}
+    body.stream-mode.stream-swapped #stage{flex-direction:column-reverse}
+    body.stream-mode #streamPane{flex:0 0 auto; width:100%}
+    body.stream-mode .stream-frame{flex:0 0 auto; aspect-ratio:16/9}
+    body.stream-mode main{flex:1 1 auto; min-width:0; width:100%}
+  }
   /* column header: drag the label to reorder, drag the right edge to resize */
   #colHeader{
     display:flex; width:100%; min-width:0; background:var(--panel-2);
@@ -625,6 +668,12 @@
   body.focus-mode .authbar,
   body.focus-mode .badgebar,
   body.focus-mode footer{display:none}
+  /* focus mode is comments-only, so the stream pane hides too (the
+     split layout comes back when focus mode is exited) */
+  body.focus-mode #streamPane{display:none !important}
+  /* and with the pane gone, the chat must give up its split-mode
+     column width and fill the stage again */
+  body.focus-mode main{flex:1 1 auto; min-width:0; width:auto}
   /* Keep the stats (同接 / 10分アクティブ / コメント数 / 接続時間) visible in focus mode as a slim bar.
      Its right padding reserves the shared top-right button dock (below),
      so the stats never slide underneath the 元に戻す button. */
@@ -900,6 +949,8 @@
     </select>
   </label>
   <button class="mini-btn" id="focusBtn" type="button" aria-pressed="false" title="接続バー・設定・フッターを隠してコメントを縦いっぱいに表示します（同接・アクティブ数などの統計は残ります）">⛶ コメントだけ表示</button>
+  <button class="mini-btn" id="streamBtn" type="button" aria-pressed="false" title="配信画面（Twitchのプレイヤー）をコメントの横に並べて表示します。本来のTwitchの配信画面と同じ並び（左が配信画面・右がコメント）になります">🖥 配信＋コメント</button>
+  <button class="mini-btn" id="swapBtn" type="button" title="配信画面とコメントの左右を入れ替えます（「配信＋コメント」を表示しているときだけ使えます）" disabled>⇄ 左右入れ替え</button>
   <button class="mini-btn" id="pauseBtn" type="button" aria-pressed="false">⏸ 一時停止</button>
   <button class="mini-btn" id="clearBtn" type="button">🗑 クリア</button>
   <button class="mini-btn" id="colResetBtn" type="button" title="列の並びと幅を初期状態に戻します">↩ 列をリセット</button>
@@ -1104,6 +1155,18 @@
   </div>
 </div>
 
+<div id="stage">
+<aside id="streamPane" aria-label="配信画面">
+  <div class="stream-frame">
+    <iframe id="streamFrame" title="Twitch配信画面" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+    <div class="stream-placeholder" id="streamPlaceholder">接続すると、ここに配信画面が表示されます</div>
+  </div>
+  <div class="stream-meta">
+    <span class="stream-chan" id="streamChan"></span>
+    <span class="stream-title" id="streamTitleText"></span>
+    <a id="streamOpenLink" href="https://www.twitch.tv/" target="_blank" rel="noopener" hidden>Twitchで開く</a>
+  </div>
+</aside>
 <main>
   <div id="colHeader" role="row" aria-label="列ヘッダー（ドラッグで入れ替え、右端ドラッグで幅変更）"></div>
   <div id="chatScroll">
@@ -1117,11 +1180,13 @@
       <p>接続すると過去のコメントも最大30件まで遡って表示します。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
       <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
       <p>入退室だけ見たいときは「入退室を開く」で、画面右のパネルに出せます（ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます）。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・接続時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
+      <p>ツールバーの「🖥 配信＋コメント」を押すと、配信画面（Twitchのプレイヤー）をコメントの横に並べて、本来のTwitchの配信画面のような形で見られます（左が配信画面・右がコメント）。「⇄ 左右入れ替え」を押すと、配信画面とコメントの左右を入れ替えられます。もう一度「🖥 配信＋コメント」を押すと、元のコメントだけの形に戻ります。選んだ並びは保存され、次回開いたときもそのままです。画面が狭いときは、配信画面とコメントが上下に並びます（入れ替えると上下も入れ替わります）。</p>
     </div>
     <ul id="chat" aria-live="off"></ul>
     <button id="jumpBtn" type="button">↓ 最新へ</button>
   </div>
 </main>
+</div><!-- /#stage -->
 
 <div id="modBar" aria-live="polite">
   <span>対象: <span class="target" id="modTarget"></span></span>
@@ -1216,7 +1281,8 @@
   <span>名前をタップして開くユーザーカードでは、リスナーごとにコメントの背景色をカラーパレット（プリセット＋好きな色）から変更できます。選んだ色は保存され、その人のコメント行の背景に付きます。「目立たせる」の色枠とは別々に使えます</span>
   <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
-  <span>ブラウザ版 v2.8（WEB公開版）</span>
+  <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「⇄ 左右入れ替え」で左右を入れ替えられます。選んだ並びは保存されます）。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
+  <span>ブラウザ版 v2.9（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1246,8 +1312,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="2.8";
+  var APP_VERSION="2.9";
   var CHANGELOG={
+    "2.9":{
+      features:["配信画面とコメントを並べて表示できるようにした（ツールバーの「🖥 配信＋コメント」）。本来のTwitchの配信画面と同じ並び（左が配信画面・右がコメント）で、「⇄ 左右入れ替え」で左右も入れ替えられます。選んだ並びは保存されます"],
+      fixes:[]
+    },
     "2.8":{
       features:["同接などの数字を、クリックで隠したり出したりできるようにした"],
       fixes:["入退室が別ウィンドウで開けなかったのを直した（ポップアップを使わず、画面右のパネルで表示するようにした）","チャンネルポイント引き換えで、文字入力のない報酬や配信者本人の引き換えが表示されないことがあったのを直した"]
@@ -1416,6 +1486,7 @@
           fontSize:fontRange.value,
           statSize: sr ? sr.value : "20",
           focusPos: fp ? fp.value : "tl",
+          streamMode: streamLayout.on, streamSwap: streamLayout.swapped,
           theme:document.documentElement.getAttribute("data-theme")||"",
           colOrder:colOrder.slice(), colWidths:Object.assign({}, colWidths),
           badgeShow:Object.assign({}, badgeShow),
@@ -1440,6 +1511,10 @@
     if(settingsSaveTimer){ clearTimeout(settingsSaveTimer); settingsSaveTimer=null; }
     persistSettingsNow();
   }
+  // stream split layout (配信＋コメント): on = show the Twitch player
+  // beside the chat, swapped = comments on the left / stream on the
+  // right flipped. Declared here so loadSettings can restore it.
+  var streamLayout={ on:false, swapped:false };
   function loadSettings(){
     var s=readStoredSettings();
     if(!s || typeof s!=="object") return;
@@ -1479,6 +1554,9 @@
     // (the select itself starts on 左上 — see applyStatsPosition)
     if(fp && ["tr","tl","br","bl"].indexOf(s.focusPos)!==-1) fp.value=s.focusPos;
     applyStatsPosition();
+    if(typeof s.streamMode==="boolean") streamLayout.on=s.streamMode;
+    if(typeof s.streamSwap==="boolean") streamLayout.swapped=s.streamSwap;
+    applyStreamLayout();
     if(s.theme==="dark" || s.theme==="light") document.documentElement.setAttribute("data-theme", s.theme);
     else if(s.theme==="") document.documentElement.removeAttribute("data-theme");
     if(Array.isArray(s.colOrder)){
@@ -2623,6 +2701,9 @@
       channelInput.hidden=false;
       if(channelHashEl) channelHashEl.hidden=false;
     }
+    // mirror the live title under the stream pane's player
+    var stt=$("streamTitleText");
+    if(stt) stt.textContent=show ? streamTitleState.title : "";
   }
   function setStreamTitle(forChannel, title){
     if(forChannel!==channel) return; // channel changed while fetching
@@ -2678,6 +2759,7 @@
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
     if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopRedemptionPubSub(); setStat("viewer", "—"); setStat("views", "—"); }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
+    syncStreamEmbed(); // point the stream pane (if shown) at this channel
     readAuthInputs();
     var wantAuth = !!(auth.user && auth.token);
     if((auth.user && !auth.token) || (!auth.user && auth.token)){
@@ -4298,9 +4380,12 @@
     if(!block) return;
     var bottom=document.body.classList.contains("pos-bl")||document.body.classList.contains("pos-br");
     if(bottom && !document.body.classList.contains("focus-mode")){
-      var mainEl=document.querySelector("main");
-      if(mainEl && block.parentNode!==document.body){
-        mainEl.parentNode.insertBefore(block, mainEl.nextSibling);
+      // dock under the whole stage (stream pane + chat), not just the
+      // chat: <main> now lives inside #stage, so inserting after main
+      // would put the block inside the split layout's row
+      var stageEl=document.getElementById("stage")||document.querySelector("main");
+      if(stageEl && block.parentNode!==document.body){
+        stageEl.parentNode.insertBefore(block, stageEl.nextSibling);
       }
       block.classList.add("stats-docked");
     } else {
@@ -4349,6 +4434,71 @@
     if($("userCard").classList.contains("show")) closeUserCard();
     else if(document.body.classList.contains("focus-mode")) setFocusMode(false);
   });
+
+  /* ---------- stream + chat split layout （配信＋コメント) ---------- */
+  // The stream pane embeds Twitch's official player for the connected
+  // (or entered) channel. Twitch only allows the embed on pages served
+  // over http(s) whose host is passed as the "parent" parameter, so
+  // the current host is used; opened as a local file there is no host,
+  // and the pane explains that instead of showing a broken player.
+  // The choice (on/off + swapped) is saved with the other settings.
+  var embedChannel="";
+  function syncStreamEmbed(){
+    var frame=$("streamFrame"), ph=$("streamPlaceholder"), chanEl=$("streamChan"),
+        linkEl=$("streamOpenLink");
+    if(!frame) return;
+    if(!streamLayout.on){
+      // leaving stream mode unloads the player, so its audio/video stop
+      if(embedChannel){ frame.removeAttribute("src"); embedChannel=""; }
+      return;
+    }
+    var ch=channel || parseChannel(channelInput.value);
+    if(chanEl) chanEl.textContent=ch ? "#"+ch : "";
+    if(linkEl){
+      if(ch){ linkEl.href="https://www.twitch.tv/"+encodeURIComponent(ch); linkEl.hidden=false; }
+      else linkEl.hidden=true;
+    }
+    if(!ch){
+      if(embedChannel){ frame.removeAttribute("src"); embedChannel=""; }
+      if(ph){ ph.hidden=false; ph.textContent="チャンネル名を入れて接続すると、ここに配信画面が表示されます"; }
+      return;
+    }
+    if(ch===embedChannel) return;
+    if(document.body.classList.contains("gate-locked")) return; // retried on gate pass / connect
+    var host="";
+    try{ host=window.location.hostname||""; }catch(e){}
+    if(!host){
+      if(embedChannel){ frame.removeAttribute("src"); embedChannel=""; }
+      if(ph){ ph.hidden=false; ph.textContent="この開き方（ファイルから直接）では、配信画面をここに埋め込めません。下の「Twitchで開く」から配信ページで見てください。"; }
+      return;
+    }
+    embedChannel=ch;
+    frame.src="https://player.twitch.tv/?channel="+encodeURIComponent(ch)
+      +"&parent="+encodeURIComponent(host)+"&autoplay=true&muted=true";
+    if(ph) ph.hidden=true;
+  }
+  function applyStreamLayout(){
+    document.body.classList.toggle("stream-mode", streamLayout.on);
+    document.body.classList.toggle("stream-swapped", streamLayout.on && streamLayout.swapped);
+    var sb=$("streamBtn"), wb=$("swapBtn");
+    if(sb) sb.setAttribute("aria-pressed", streamLayout.on?"true":"false");
+    if(wb) wb.disabled=!streamLayout.on;
+    syncStreamEmbed();
+    // keep the view pinned to the latest comment after the layout change
+    if(autoScrollChk.checked) scrollEl.scrollTop=scrollEl.scrollHeight;
+  }
+  var streamBtn=$("streamBtn"), swapBtn=$("swapBtn");
+  if(streamBtn) streamBtn.addEventListener("click", function(){
+    streamLayout.on=!streamLayout.on;
+    applyStreamLayout();
+    saveSettings();
+  });
+  if(swapBtn) swapBtn.addEventListener("click", function(){
+    streamLayout.swapped=!streamLayout.swapped;
+    applyStreamLayout();
+    saveSettings();
+  });
+
   /* ---------- subscriber gate (web edition) ---------- */
   // This web build is only for subscribers of kiu_yoshida. Before the
   // chat can connect, the visitor signs in with Twitch through the
@@ -4501,6 +4651,7 @@
   function gatePass(){
     document.body.classList.remove("gate-locked");
     gateScreenEl.hidden=true;
+    syncStreamEmbed(); // the embed waits for the gate, load it now if shown
     // hand the gate token to the existing chat login, so every
     // logged-in feature works without any manual token entry
     authUserEl.value=gateUser.login;
