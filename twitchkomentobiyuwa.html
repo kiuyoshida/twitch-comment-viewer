@@ -1168,12 +1168,12 @@
   <span>「初めて」の判定は、ライブコメントではTwitchがコメントに付ける初コメ情報（first-msg）を正とし、first-msg が「初めてではない」場合はブラウザの記録による初コメ表示はしません。このブラウザに記録したコメント履歴（名前のみ）は、first-msg が取得できない場合だけの補助です／滞在時間は入室（または最初のコメント）から退室までの時間です</span>
   <span>ログイン情報はこのブラウザに保存され、開くと自動でログイン接続します（「ログアウト（消去）」で消せます）</span>
   <span>バッジ画像は未ログインでもTwitchの公開データから取得します（取得できないときは文字タイル表示）／効果音は「🔔 効果音設定」でイベントごとに種類・音量・音源ファイルを変更できます（音量の初期値は全て10%です）</span>
-  <span>サブスク（新規・更新）・サブギフト・レイドは「通知」ONのときにコメント欄へ表示され、数値も必ず併記します：サブスクはティアと累計月数、サブギフトは贈った相手・個数（まとめてギフトは人数分）とティア、レイドは人数です。ビッツはコメントにビッツ数（○ Bits）のチップが付いて目立つ行になります。チャンネルポイント引き換えは専用の引き換え行として、引き換えられた報酬の名前とポイント数まで表示します（報酬名は接続時にそのチャンネルの報酬一覧を取得して照合します。Twitch標準の報酬など一覧に無いものは「名前は取得できませんでした」と表示されます）。連続視聴は、サブスク更新で送られたときは連続月数、視聴マイルストーンで送られたときは連続回数（○回視聴）まで表示します。これらの効果音も「🔔 効果音設定」で変更できます</span>
+  <span>サブスク（新規・更新）・サブギフト・レイドは「通知」ONのときにコメント欄へ表示され、数値も必ず併記します：サブスクはティアと累計月数、サブギフトは贈った相手・個数（まとめてギフトは人数分）とティア、レイドは人数です。ビッツはコメントにビッツ数（○ Bits）のチップが付いて目立つ行になります。チャンネルポイント引き換えは専用の引き換え行として、何ポイントで何を引き換えたかを必ず表示します（報酬名とポイント数はそのチャンネルの報酬一覧と照合します。一覧は接続時だけでなく定期的に取り直し、Twitch標準の報酬も対象です。一覧で名前が分からないものも、行自体は必ず表示します）。連続視聴は、サブスク更新で送られたときは連続月数、視聴マイルストーンで送られたときは連続回数（○回視聴）まで表示します。これらの効果音も「🔔 効果音設定」で変更できます</span>
   <span>設定はこのブラウザに保存され、バージョンアップ後も引き継がれます（保存先のキーは変えず、新しい項目は既存の設定に足す形で読み込むため、前のバージョンの設定が初期化されることはありません）。ただし設定の保存先は「ファイルの名前＋置き場所」ごとで、ダウンロードで名前が変わったファイルでは引き継がれません。そのときはツールバーの「💾 設定の移行」から、古いファイルで設定を書き出して、新しいファイルで読み込めば、名前が違ってもそのまま移せます（ダウンロード前にダウンロードフォルダの古い同名ファイルを消しておくと、同じ名前で保存されて移行なしで引き継がれます）</span>
   <span>名前をタップして開くユーザーカードでは、リスナーごとにコメントの背景色をカラーパレット（プリセット＋好きな色）から変更できます。選んだ色は保存され、その人のコメント行の背景に付きます。「目立たせる」の色枠とは別々に使えます</span>
   <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
-  <span>ブラウザ版 v2.6（WEB公開版）</span>
+  <span>ブラウザ版 v2.7（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1203,8 +1203,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="2.6";
+  var APP_VERSION="2.7";
   var CHANGELOG={
+    "2.7":{
+      features:[],
+      fixes:["チャンネルポイントの引き換えで表示されないものがあったのを直した（ポイント数と何を引き換えたかを表示）"]
+    },
     "2.6":{
       features:["配信タイトルを、画面の上の接続先の所に出すようにした（接続中はタイトル表示になる）"],
       fixes:["数字バーの位置設定が、通常の表示でも効くようにした（最初の位置は左上）"]
@@ -1533,57 +1537,88 @@
   var badgeArtHelixChannel="";
   var badgeArtPublicChannel="";
 
-  /* Channel-point reward names, keyed custom-reward-id -> {title, cost}.
-     A redemption PRIVMSG only carries the reward's ID, never its name,
-     so on connect the channel's custom rewards are fetched once via
-     Twitch's public web GraphQL (no login needed): user(login){ id }
-     then channel(id){ communityPointsSettings { customRewards } }.
+  /* Channel-point reward names and costs, keyed reward-id -> {title, cost}.
+     A redemption PRIVMSG only carries the reward's ID, never its name
+     or cost, so the channel's rewards are fetched via Twitch's public
+     web GraphQL (no login needed): user(login){ id } then
+     channel(id){ communityPointsSettings { customRewards } }, plus a
+     best-effort second query for defaultRewards — Twitch's built-in
+     rewards (message highlight, emote unlocks, ...), which are NOT
+     custom rewards and used to be the ones that never resolved. If
+     that field is unavailable the second query just fails and the
+     custom rewards still work. Nothing is filtered out by isEnabled:
+     rewards that are currently disabled / hidden stay in the map.
+     The list is not fetched only once at connect: it is refreshed on
+     the regular 30-second viewer poll (throttled to a few minutes),
+     and a redemption whose ID is not in the map triggers a refetch,
+     so rewards created or edited after connecting are picked up too.
      Redemption rows rendered before the list arrives are rewritten in
-     place by applyRewardTitles(). Rewards that are not in the list
-     (e.g. Twitch's built-in rewards) keep a generic label instead. */
+     place by applyRewardTitles(). A reward that still cannot be
+     resolved keeps a generic label — the row itself is always shown. */
   var rewardTitles={};
   var rewardTitlesChannel="";
-  function rewardLabelFor(rewardId){
+  var rewardFetchInFlight=false;
+  var rewardLastFetch=0;
+  function rewardLabelFor(rewardId, msgId){
     var r=rewardId ? rewardTitles[rewardId] : null;
     if(r && r.title){
       return "「"+r.title+(typeof r.cost==="number" ? "（"+r.cost.toLocaleString("ja-JP")+"ポイント）" : "")+"」";
     }
-    return "チャンネルポイント報酬（名前は取得できませんでした）";
+    // Twitch's built-in "Highlight My Message" reward is recognisable
+    // from the PRIVMSG's own msg-id tag even when its reward ID is
+    // not in the fetched list.
+    if(msgId==="highlighted-message") return "「メッセージをハイライト」";
+    return "チャンネルポイント引き換え";
   }
   function applyRewardTitles(){
     Array.prototype.forEach.call(chatEl.querySelectorAll(".redeem-name[data-reward-id]"), function(el){
-      el.textContent=rewardLabelFor(el.dataset.rewardId);
+      el.textContent=rewardLabelFor(el.dataset.rewardId, el.dataset.msgId||"");
     });
   }
   function loadRewardTitles(){
     if(!channel) return;
-    if(rewardTitlesChannel===channel) return;
-    rewardTitlesChannel=channel;
+    if(rewardTitlesChannel!==channel){ rewardTitles={}; rewardTitlesChannel=channel; rewardLastFetch=0; }
+    if(rewardFetchInFlight) return;
+    var now=Date.now();
+    if(now-rewardLastFetch<15000) return; // cooldown: at most one fetch per 15s
+    rewardFetchInFlight=true; rewardLastFetch=now;
     var forChannel=channel;
+    var finish=function(){ rewardFetchInFlight=false; };
     gqlFetch("query($login:String!){ user(login:$login){ id } }", { login:forChannel })
       .then(function(j){
         var u=j && j.data && j.data.user;
         if(!u || !u.id) throw new Error("no user id");
-        return gqlFetch("query($id:ID!){ channel(id:$id){ communityPointsSettings { customRewards { id title cost isEnabled } } } }", { id:u.id });
+        var id=u.id;
+        var customP=gqlFetch("query($id:ID!){ channel(id:$id){ communityPointsSettings { customRewards { id title cost isEnabled } } } }", { id:id })
+          .then(function(j2){
+            var ch=j2 && j2.data && j2.data.channel;
+            return (ch && ch.communityPointsSettings && ch.communityPointsSettings.customRewards) || [];
+          });
+        var defaultP=gqlFetch("query($id:ID!){ channel(id:$id){ communityPointsSettings { defaultRewards { id title cost isEnabled } } } }", { id:id })
+          .then(function(j3){
+            var ch=j3 && j3.data && j3.data.channel;
+            return (ch && ch.communityPointsSettings && ch.communityPointsSettings.defaultRewards) || [];
+          })
+          .catch(function(){ return []; });
+        return Promise.all([customP, defaultP]);
       })
-      .then(function(j){
+      .then(function(lists){
         if(forChannel!==channel) return; // channel changed while fetching
-        var ch=j && j.data && j.data.channel;
-        var list=(ch && ch.communityPointsSettings && ch.communityPointsSettings.customRewards) || [];
-        if(!list.length){
-          if(rewardTitlesChannel===forChannel) rewardTitlesChannel=""; // allow a later retry
-          return;
-        }
         var map={};
-        list.forEach(function(rw){
-          if(rw && rw.id && rw.title) map[rw.id]={ title:rw.title, cost:(typeof rw.cost==="number" ? rw.cost : null) };
+        lists.forEach(function(list){
+          (list||[]).forEach(function(rw){
+            if(rw && rw.id && rw.title) map[rw.id]={ title:rw.title, cost:(typeof rw.cost==="number" ? rw.cost : null) };
+          });
         });
-        rewardTitles=map;
-        applyRewardTitles();
+        if(Object.keys(map).length){
+          // merge over what is already known: a reward missing from a
+          // later list (deleted since) keeps its last known name/cost
+          for(var k in map) rewardTitles[k]=map[k];
+          applyRewardTitles();
+        }
       })
-      .catch(function(){
-        if(rewardTitlesChannel===forChannel) rewardTitlesChannel=""; // allow a later retry
-      });
+      .catch(function(){ /* keep whatever is already known; the poll retries */ })
+      .then(finish, finish);
   }
   function badgeImageFor(setId, ver){
     if(!setId) return "";
@@ -1984,42 +2019,56 @@
     // count, user-card record, first-comment record, 10-min active — is
     // all that runs. Nothing is drawn, no sound plays, no translation.
     if(opts.countOnly) return;
-    // filters
-    var f=filterInput.value.trim().toLowerCase();
-    if(f && text.toLowerCase().indexOf(f)===-1 && name.toLowerCase().indexOf(f)===-1) return;
-    var ng=ngInput.value.trim().toLowerCase();
-    if(ng && text.toLowerCase().indexOf(ng)!==-1) return;
 
     // channel point redemption: a PRIVMSG carrying a custom-reward-id
     // tag is a redemption, not an ordinary comment, so it is shown as
     // its own event row in the chat (with its own sound when live).
+    // A highlighted message (Twitch's built-in highlight reward) is
+    // recognised by its msg-id tag as well, in case the reward ID tag
+    // is missing. This branch runs BEFORE the text filters on purpose:
+    // a redemption is an event, not a comment, so the 絞り込み / NG
+    // filters must never swallow it (redemptions with no typed input
+    // have an empty text and were silently dropped by the filter).
     // The bookkeeping above (count, user card, first flags) has already
     // run, exactly as for a normal comment.
-    if(tags["custom-reward-id"]){
+    var rewardId=tags["custom-reward-id"]||"";
+    if(rewardId || tags["msg-id"]==="highlighted-message"){
       var rNear=isNearBottom();
       var rli=document.createElement("li"); rli.className="notice redeem";
       rli.dataset.user=loginKey;
       if(userBgColors[loginKey]) rli.style.background=userBgColors[loginKey];
       var rl=document.createElement("span"); rl.className="nlabel"; rl.textContent="チャンネルポイント引き換え";
       rli.appendChild(rl);
-      // Show WHICH reward was redeemed, by name: the message only
-      // carries the reward ID, so the name comes from the reward list
-      // fetched on connect (loadRewardTitles). The span keeps the ID
-      // so the row can be rewritten once that list arrives; rewards
-      // not in the list (e.g. Twitch's built-in ones) get the generic
-      // fallback label from rewardLabelFor().
+      // Show WHAT was redeemed and for HOW MANY points: the message
+      // only carries the reward ID, so the name and cost come from
+      // the reward list (loadRewardTitles). The span keeps the ID (and
+      // the msg-id) so the row can be rewritten once that list
+      // arrives or is refreshed. An ID the list does not know yet
+      // triggers a refetch — the reward may have been created or
+      // changed after connecting. A reward that still cannot be
+      // resolved keeps the generic label from rewardLabelFor(), with
+      // the typed input (if any) appended below — the row is always
+      // shown, never dropped.
       rli.appendChild(document.createTextNode(name+" さんが "));
       var rName=document.createElement("span"); rName.className="redeem-name";
-      rName.dataset.rewardId=tags["custom-reward-id"];
-      rName.textContent=rewardLabelFor(tags["custom-reward-id"]);
+      rName.dataset.rewardId=rewardId;
+      rName.dataset.msgId=tags["msg-id"]||"";
+      rName.textContent=rewardLabelFor(rewardId, tags["msg-id"]||"");
       rli.appendChild(rName);
       rli.appendChild(document.createTextNode(" を引き換えました"+(text ? "：「"+text+"」" : "")));
       chatEl.appendChild(rli);
       msgCount++; msgCountEl.textContent=msgCount;
+      if(rewardId && !rewardTitles[rewardId]) loadRewardTitles();
       if(!opts.history) playKindSound("redeem", false);
       afterAppend(rNear);
       return;
     }
+
+    // filters (ordinary comments only — redemptions returned above)
+    var f=filterInput.value.trim().toLowerCase();
+    if(f && text.toLowerCase().indexOf(f)===-1 && name.toLowerCase().indexOf(f)===-1) return;
+    var ng=ngInput.value.trim().toLowerCase();
+    if(ng && text.toLowerCase().indexOf(ng)!==-1) return;
 
     // first-comment sound effect (live comments only; history is silent)
     if(!opts.history) playFirstSound(firstFlags, tsMs);
@@ -2263,6 +2312,10 @@
   }
   function fetchViewerCount(){
     if(!channel) return;
+    // keep the channel-point reward list fresh on the same 30-second
+    // beat: rewards created or edited mid-stream are picked up within
+    // a couple of minutes (loadRewardTitles has its own cooldown)
+    if(Date.now()-rewardLastFetch>120000) loadRewardTitles();
     readAuthInputs();
     if(auth.clientId && auth.token){
       helix("/streams?user_login="+encodeURIComponent(channel))
