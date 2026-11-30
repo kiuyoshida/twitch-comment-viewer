@@ -139,6 +139,11 @@
     border-radius:7px; padding:4px 6px; font-size:13px; font-family:inherit;
   }
   .stat b{color:var(--text); font-variant-numeric:tabular-nums}
+  /* each number can be clicked to hide just that number (shown as ー);
+     the value keeps updating underneath and reappears on the next click */
+  .stat b.stat-num{cursor:pointer; border-radius:4px; padding:0 2px}
+  .stat b.stat-num:hover{background:var(--panel-2)}
+  .stat b.stat-num:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
   /* ---------- stats block (numbers only) ---------- */
   /* A full-width block of its own at the end of the toolbar: the
      numbers （同接 / 視聴回数 / 10分アクティブ / コメント / 接続時間）
@@ -514,6 +519,33 @@
   #chattersMsg{padding:10px 14px; font-size:13px; color:var(--muted); line-height:1.6}
   #chattersMsg.err{color:var(--danger)}
 
+  /* ---------- join/part drawer (in-page panel) ---------- */
+  /* The join/part log used to live only in a window.open() popup. Inside
+     an embedded page (iframe) the browser blocks that popup outright, so
+     the log now lives in this in-page side panel instead: no popup, no
+     permission needed, and it updates live. A separate-window button is
+     still offered inside the panel for browsers where popups work. */
+  #joinPanel{
+    position:fixed; top:0; right:0; bottom:0; width:min(360px,94vw); z-index:66;
+    background:var(--panel); border-left:1px solid var(--line); box-shadow:var(--shadow);
+    display:none; flex-direction:column;
+  }
+  #joinPanel.show{display:flex}
+  #joinPanel .cp-head{
+    display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid var(--line); flex:none;
+  }
+  #joinPanel .cp-head h2{font-size:15px; margin:0; flex:1; min-width:0}
+  #joinPanel .cp-head h2 span{font-weight:400; font-size:12.5px; color:var(--muted)}
+  #joinMsg{padding:8px 14px 2px; font-size:12.5px; color:var(--muted); line-height:1.6; margin:0; flex:none}
+  #joinMsg.err{color:var(--danger)}
+  #joinList{flex:1; overflow-y:auto; list-style:none; margin:0; padding:6px 0 12px; min-height:0}
+  #joinList li{padding:4px 14px; font-size:13.5px; line-height:1.55; word-break:break-word}
+  #joinList li .time{color:var(--muted); font-size:11.5px; margin-right:7px; font-variant-numeric:tabular-nums; white-space:nowrap}
+  #joinList li.join{font-weight:700}
+  #joinList li.part{color:var(--muted)}
+  #joinEmpty{padding:14px; font-size:13px; color:var(--muted); line-height:1.7}
+  #joinEmpty[hidden]{display:none}
+
   /* All the explanatory notes live in the footer at the very bottom of
      the page. Normally it is exactly ONE line tall (the rest is clipped);
      hovering it — or tapping / focusing it — expands it to the full text. */
@@ -841,7 +873,7 @@
   <label><input type="checkbox" id="autoScrollChk" checked /> 自動スクロール</label>
   <label><input type="checkbox" id="noticeChk" checked /> 通知（サブスク・ギフト・レイド等）</label>
   <label><input type="checkbox" id="joinChk" /> 入退室を表示</label>
-  <button class="mini-btn" id="joinPopBtn" type="button" title="入退室だけを別の小さなウィンドウで表示します（チャット欄のチェックがOFFでも記録されます）">🪟 入退室を別窓で開く</button>
+  <button class="mini-btn" id="joinPopBtn" type="button" aria-expanded="false" aria-controls="joinPanel" title="入退室だけを画面右のパネルで表示します。ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます（チャット欄のチェックがOFFでも記録されます）">🚪 入退室を開く</button>
   <label title="外国語のコメントを日本語に翻訳して、原文の下に併記します。Chromeではブラウザ内蔵の翻訳を使い、それ以外のブラウザ（アプリ内ブラウザ・Electron版など）では無料の翻訳サービス経由で訳します。その場合、翻訳するコメント文だけが翻訳サービスへ送信されます。キー入力は不要です"><input type="checkbox" id="translateChk" /> 翻訳（日本語）</label>
   <div class="filterbox" title="この文字を含むコメントだけ表示">
     <span aria-hidden="true">🔍</span>
@@ -877,11 +909,11 @@
   <button class="mini-btn" id="transferBtn" type="button" aria-expanded="false" aria-controls="transferBody" title="設定をファイルに書き出したり、書き出した設定を読み込んだりします。ダウンロードでファイル名が変わって設定が引き継がれないときに使います">💾 設定の移行</button>
   <div class="stats-block">
     <div class="stats-row">
-      <span class="stat" title="現在の視聴者数（同接）。Twitchのサイトに表示される赤い数字と同じ値を取得します（ログイン時は公式APIが優先）。約30秒ごとに更新。動画を見ている人が対象で、チャットだけの接続やボットはTwitch側でも数に含まれません">同接 <b id="viewerCount">—</b></span>
-      <span class="stat" title="配信中のアーカイブ（過去配信）に付く視聴回数そのものです。Twitch側が集計した数字をそのまま、約60秒ごとに取得して表示します。Twitch側の集計はまとめて更新されるため、数字は階段状に増え、実際の視聴より遅れて反映されます。配信が終わったあとも、アーカイブが再生されるたびに増え続けます。アーカイブ保存がOFFのチャンネルでは表示されません">視聴回数 <b id="viewTotal">—</b></span>
-      <span class="stat" title="直近10分間にコメントした人数（同じ人は1人として数えます。過去コメント分も時刻が10分以内なら含みます）">10分アクティブ <b id="activeCount">0人</b></span>
-      <span class="stat">コメント <b id="msgCount">0</b></span>
-      <span class="stat">接続時間 <b id="elapsed">--:--</b></span>
+      <span class="stat" title="現在の視聴者数（同接）。Twitchのサイトに表示される赤い数字と同じ値を取得します（ログイン時は公式APIが優先）。約30秒ごとに更新。動画を見ている人が対象で、チャットだけの接続やボットはTwitch側でも数に含まれません">同接 <b id="viewerCount" class="stat-num" data-stat="viewer" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">—</b></span>
+      <span class="stat" title="配信中のアーカイブ（過去配信）に付く視聴回数そのものです。Twitch側が集計した数字をそのまま、約60秒ごとに取得して表示します。Twitch側の集計はまとめて更新されるため、数字は階段状に増え、実際の視聴より遅れて反映されます。配信が終わったあとも、アーカイブが再生されるたびに増え続けます。アーカイブ保存がOFFのチャンネルでは表示されません">視聴回数 <b id="viewTotal" class="stat-num" data-stat="views" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">—</b></span>
+      <span class="stat" title="直近10分間にコメントした人数（同じ人は1人として数えます。過去コメント分も時刻が10分以内なら含みます）">10分アクティブ <b id="activeCount" class="stat-num" data-stat="active" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
+      <span class="stat">コメント <b id="msgCount" class="stat-num" data-stat="msgs" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0</b></span>
+      <span class="stat">接続時間 <b id="elapsed" class="stat-num" data-stat="elapsed" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">--:--</b></span>
     </div>
   </div>
 </div>
@@ -1084,7 +1116,7 @@
       <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、数字バーの位置は「数字バーの位置」で変えられます。</p>
       <p>接続すると過去のコメントも最大30件まで遡って表示します。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
       <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
-      <p>入退室だけ見たいときは「入退室を別窓で開く」で専用の小さいウィンドウに出せます。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・接続時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
+      <p>入退室だけ見たいときは「入退室を開く」で、画面右のパネルに出せます（ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます）。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・接続時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
     </div>
     <ul id="chat" aria-live="off"></ul>
     <button id="jumpBtn" type="button">↓ 最新へ</button>
@@ -1154,6 +1186,17 @@
   <ul id="chattersList"></ul>
 </aside>
 
+<aside id="joinPanel" aria-label="入退室ログ">
+  <div class="cp-head">
+    <h2>入退室ログ <span id="joinCount"></span></h2>
+    <button class="mini-btn" id="joinWinBtn" type="button" title="対応しているブラウザでは、入退室ログをブラウザの別ウィンドウでも開けます。埋め込み表示では開けないことがありますが、このパネルはそのまま使えます">別ウィンドウ</button>
+    <button class="mini-btn" id="joinCloseBtn" type="button" aria-label="入退室ログを閉じる">✕ 閉じる</button>
+  </div>
+  <p id="joinMsg" role="status" aria-live="polite">入室・退室は、チャット欄の「入退室を表示」がOFFでもここに記録されます（最新500件）。</p>
+  <div id="joinEmpty">まだ入退室はありません（接続すると、ここに入室・退室が流れます）</div>
+  <ul id="joinList"></ul>
+</aside>
+
 <footer tabindex="0" aria-label="説明（ホバーで全文表示）">
   <span><span class="sw sw-today" aria-hidden="true"></span>青い帯＋正方形「今／今日初」タイル = その日初めてのコメント</span>
   <span><span class="sw sw-ever" aria-hidden="true"></span>オレンジの帯＋枠＋正方形「★／初コメ」タイル = このチャンネルで初めてのコメント（ライブではTwitchの初コメ情報 first-msg で判定し、このブラウザの記録はタグが取れないときだけの補助）</span>
@@ -1173,7 +1216,7 @@
   <span>名前をタップして開くユーザーカードでは、リスナーごとにコメントの背景色をカラーパレット（プリセット＋好きな色）から変更できます。選んだ色は保存され、その人のコメント行の背景に付きます。「目立たせる」の色枠とは別々に使えます</span>
   <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
-  <span>ブラウザ版 v2.7（WEB公開版）</span>
+  <span>ブラウザ版 v2.8（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1203,8 +1246,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="2.7";
+  var APP_VERSION="2.8";
   var CHANGELOG={
+    "2.8":{
+      features:["同接などの数字を、クリックで隠したり出したりできるようにした"],
+      fixes:["入退室が別ウィンドウで開けなかったのを直した（ポップアップを使わず、画面右のパネルで表示するようにした）","チャンネルポイント引き換えで、文字入力のない報酬や配信者本人の引き換えが表示されないことがあったのを直した"]
+    },
     "2.7":{
       features:[],
       fixes:["チャンネルポイントの引き換えで表示されないものがあったのを直した（ポイント数と何を引き換えたかを表示）"]
@@ -1274,6 +1321,41 @@
   /* which badge types to show: badge-set key -> false hides it.
      Missing key = shown. Persisted with the other UI settings. */
   var badgeShow={};
+  /* stats numbers hidden by clicking them: stat key -> true hides that
+     number only (it is drawn as ー). The real value keeps updating in
+     the element's dataset.real underneath, so un-hiding shows the
+     current value immediately. Persisted with the other UI settings. */
+  var statHidden={};
+  var STAT_ELS={}; // stat key -> the <b> element
+  function setStat(key, value){
+    var el=STAT_ELS[key]; if(!el) return;
+    el.dataset.real=String(value);
+    el.textContent = statHidden[key] ? "ー" : String(value);
+  }
+  function renderStat(key){
+    var el=STAT_ELS[key]; if(!el) return;
+    var real = el.dataset.real!=null ? el.dataset.real : el.textContent;
+    el.textContent = statHidden[key] ? "ー" : real;
+    el.setAttribute("aria-pressed", statHidden[key] ? "true" : "false");
+    el.title = statHidden[key] ? "クリックで表示" : "クリックで隠す／表示";
+  }
+  function toggleStat(key){
+    statHidden[key]=!statHidden[key];
+    renderStat(key);
+    saveSettings();
+  }
+  function wireStatNumbers(){
+    Array.prototype.forEach.call(document.querySelectorAll(".stat-num[data-stat]"), function(el){
+      var key=el.getAttribute("data-stat");
+      STAT_ELS[key]=el;
+      if(el.dataset.real==null) el.dataset.real=el.textContent;
+      el.addEventListener("click", function(){ toggleStat(key); });
+      el.addEventListener("keydown", function(e){
+        if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggleStat(key); }
+      });
+      renderStat(key);
+    });
+  }
   /* sound effects: separate settings per event kind — the channel-first
      (★ 初コメ) and day-first (今日初) comment sounds, plus sub/resub,
      sub gift, bits, channel-point redemption and watch streak. preset
@@ -1337,6 +1419,7 @@
           theme:document.documentElement.getAttribute("data-theme")||"",
           colOrder:colOrder.slice(), colWidths:Object.assign({}, colWidths),
           badgeShow:Object.assign({}, badgeShow),
+          statHidden:Object.assign({}, statHidden),
           userBg:Object.assign({}, userBgColors),
           sound:JSON.parse(JSON.stringify(soundCfg))
         });
@@ -1429,6 +1512,9 @@
     if(s.badgeShow && typeof s.badgeShow==="object"){
       for(var bk in s.badgeShow){ if(typeof s.badgeShow[bk]==="boolean") badgeShow[bk]=s.badgeShow[bk]; }
     }
+    if(s.statHidden && typeof s.statHidden==="object"){
+      for(var sk in s.statHidden){ if(typeof s.statHidden[sk]==="boolean") statHidden[sk]=s.statHidden[sk]; }
+    }
     if(s.userBg && typeof s.userBg==="object"){
       for(var uk in s.userBg){
         if(typeof s.userBg[uk]==="string" && s.userBg[uk]) userBgColors[String(uk).toLowerCase()]=s.userBg[uk];
@@ -1449,6 +1535,7 @@
     }
   }
   loadSettings();
+  wireStatNumbers();
   /* ---------- first-comment tracking (names only, kept in this browser) ---------- */
   var SEEN_KEY="twitchViewerSeen.v1";
   var seenEver={};  // channel -> { login:true }
@@ -1620,6 +1707,94 @@
       .catch(function(){ /* keep whatever is already known; the poll retries */ })
       .then(finish, finish);
   }
+  /* ---------- channel-point redemptions via PubSub (own channel) ----------
+     IRC chat only carries a redemption when the reward asks for text
+     input. A reward with NO input (a sound alert, say) redeemed by
+     anyone — including the broadcaster themself on their own channel —
+     produces no chat message at all, so an IRC-only viewer cannot show
+     it no matter how the parsing is fixed. Twitch PubSub topic
+     channel-points-channel-v1.<broadcaster id> delivers EVERY
+     redemption for a channel, but listening requires a token belonging
+     to that channel with the channel:read:redemptions scope — in
+     practice the broadcaster, logged in and watching their own
+     channel, which is exactly the case that was reported broken. The
+     event payload carries the reward title and cost directly, so
+     these rows never depend on the reward list. Rows are de-duplicated
+     against the IRC rows via claimRedemption(). For other channels
+     (and anonymous viewing) the IRC sources above still apply. */
+  var pubsubWs=null, pubsubPingTimer=null, pubsubForChannel="", pubsubAuthNoted=false, pubsubRetryTimer=null;
+  function stopRedemptionPubSub(){
+    if(pubsubRetryTimer){ clearTimeout(pubsubRetryTimer); pubsubRetryTimer=null; }
+    if(pubsubPingTimer){ clearInterval(pubsubPingTimer); pubsubPingTimer=null; }
+    if(pubsubWs){ try{ pubsubWs.onclose=null; pubsubWs.close(); }catch(e){} pubsubWs=null; }
+    pubsubForChannel="";
+  }
+  function maybeStartRedemptionPubSub(){
+    if(!isAuthed || !auth.token || !channel) return;
+    if(channel!==auth.user) return; // the points topic only accepts the channel owner's token
+    if(pubsubWs && pubsubForChannel===channel) return;
+    if(!auth.userId){
+      // token not validated yet in this session: validate, then retry
+      validateToken(false).then(function(ok){ if(ok) maybeStartRedemptionPubSub(); });
+      return;
+    }
+    stopRedemptionPubSub();
+    pubsubForChannel=channel;
+    var sock;
+    try{ sock=new WebSocket("wss://pubsub-edge.twitch.tv/v1/pubsub"); }catch(e){ pubsubForChannel=""; return; }
+    pubsubWs=sock;
+    sock.onopen=function(){
+      try{ sock.send(JSON.stringify({ type:"LISTEN", nonce:"cv"+Date.now(), data:{ topics:["channel-points-channel-v1."+auth.userId], auth_token:auth.token } })); }catch(e){}
+      if(pubsubPingTimer) clearInterval(pubsubPingTimer);
+      pubsubPingTimer=setInterval(function(){
+        if(pubsubWs===sock){ try{ sock.send(JSON.stringify({ type:"PING" })); }catch(e){} }
+      }, 240000);
+    };
+    sock.onmessage=function(ev){
+      var j; try{ j=JSON.parse(ev.data); }catch(e){ return; }
+      if(j.type==="RESPONSE"){
+        if(j.error){
+          // usually ERR_BADAUTH: the saved token predates the
+          // channel:read:redemptions scope. Say so once (the IRC path
+          // keeps showing input redemptions meanwhile) and stop.
+          if(!pubsubAuthNoted){
+            pubsubAuthNoted=true;
+            addSystem("文字入力のない引き換えも表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、もう一度「Twitchで認証」を押し直してください（それまでは、文字入力つきの引き換えだけが表示されます）。", true);
+          }
+          stopRedemptionPubSub();
+        }
+        return;
+      }
+      if(j.type==="RECONNECT"){
+        stopRedemptionPubSub();
+        pubsubRetryTimer=setTimeout(maybeStartRedemptionPubSub, 2000);
+        return;
+      }
+      if(j.type!=="MESSAGE" || !j.data || !j.data.message) return;
+      var msg; try{ msg=JSON.parse(j.data.message); }catch(e){ return; }
+      if(!msg || msg.type!=="reward-redeemed" || !msg.data || !msg.data.redemption) return;
+      var rd=msg.data.redemption;
+      if(rd.status && rd.status!=="UNFULFILLED") return;
+      var rw=rd.reward||{}, usr=rd.user||{};
+      var login=(usr.login||"").toLowerCase();
+      if(!login) return;
+      // the payload knows the title and cost: seed the reward list so
+      // the row (and any later IRC row for this reward) shows them
+      if(rw.id && rw.title) rewardTitles[rw.id]={ title:rw.title, cost:(typeof rw.cost==="number" ? rw.cost : null) };
+      var ts=Date.parse(rd.redeemed_at||""); if(isNaN(ts)) ts=Date.now();
+      trackActive(login, ts);
+      if(claimRedemption(login, rw.id||"", ts)) return; // already shown via IRC
+      showRedemption(usr.display_name||usr.login||login, login, rw.id||"", "", rd.user_input||"", false);
+    };
+    sock.onclose=function(){
+      if(pubsubWs===sock){
+        pubsubWs=null; pubsubForChannel="";
+        if(pubsubPingTimer){ clearInterval(pubsubPingTimer); pubsubPingTimer=null; }
+      }
+    };
+    sock.onerror=function(){ try{ sock.close(); }catch(e){} };
+  }
+
   function badgeImageFor(setId, ver){
     if(!setId) return "";
     if(ver && badgeArt[setId+"/"+ver]) return badgeArt[setId+"/"+ver];
@@ -1828,7 +2003,7 @@
     for(k in activeUsers){
       if(activeUsers[k]>=cutoff) c++; else delete activeUsers[k];
     }
-    if(activeCountEl) activeCountEl.textContent=c+"人";
+    setStat("active", c+"人");
   }
   setInterval(updateActiveCount, 15000);
   function trackActive(login, tsMs){
@@ -1957,6 +2132,62 @@
   }
   renderColHeader();
 
+  /* ---------- channel-point redemptions: one renderer, three sources ----------
+     A redemption can reach this viewer three ways, and all three render
+     through showRedemption():
+       1. an IRC PRIVMSG carrying a custom-reward-id tag — Twitch only
+          sends this when the reward asks the viewer for text input;
+       2. an IRC USERNOTICE carrying a custom-reward-id tag;
+       3. Twitch PubSub (own channel, see maybeStartRedemptionPubSub) —
+          the ONLY source for redemptions with no text input, because
+          Twitch sends no chat message at all for those. That is why a
+          no-input reward redeemed by the broadcaster themself never
+          appeared: there was no event to drop in the IRC path, the
+          event simply never arrived there.
+     The same redemption can arrive via two sources (an input reward on
+     the broadcaster's own channel comes via both IRC and PubSub), so
+     claimRedemption() lets only the first source within a few seconds
+     show the row. */
+  var recentRedemptions={}; // "login|rewardId" -> ms when the row was shown
+  function claimRedemption(loginKey, rewardKey, tsMs){
+    var now=tsMs||Date.now();
+    for(var k in recentRedemptions){ if(now-recentRedemptions[k]>30000) delete recentRedemptions[k]; }
+    if(!rewardKey) return false;
+    var key=loginKey+"|"+rewardKey;
+    if(recentRedemptions[key] && now-recentRedemptions[key]<8000 && now-recentRedemptions[key]>-8000) return true;
+    recentRedemptions[key]=now;
+    return false;
+  }
+  function showRedemption(name, loginKey, rewardId, msgId, text, isHistory){
+    var rNear=isNearBottom();
+    var rli=document.createElement("li"); rli.className="notice redeem";
+    rli.dataset.user=loginKey;
+    if(userBgColors[loginKey]) rli.style.background=userBgColors[loginKey];
+    var rl=document.createElement("span"); rl.className="nlabel"; rl.textContent="チャンネルポイント引き換え";
+    rli.appendChild(rl);
+    // Show WHAT was redeemed and for HOW MANY points: an IRC message
+    // only carries the reward ID, so the name and cost come from the
+    // reward list (loadRewardTitles); a PubSub event carries them
+    // directly and seeds that list first. The span keeps the ID (and
+    // the msg-id) so the row can be rewritten once the list arrives or
+    // is refreshed. An ID the list does not know yet triggers a
+    // refetch. A reward that still cannot be resolved keeps the
+    // generic label from rewardLabelFor(), with the typed input (if
+    // any) appended — the row is always shown, never dropped.
+    rli.appendChild(document.createTextNode(name+" さんが "));
+    var rName=document.createElement("span"); rName.className="redeem-name";
+    rName.dataset.rewardId=rewardId;
+    rName.dataset.msgId=msgId||"";
+    rName.textContent=rewardLabelFor(rewardId, msgId||"");
+    rli.appendChild(rName);
+    rli.appendChild(document.createTextNode(" を引き換えました"+(text ? "：「"+text+"」" : "")));
+    chatEl.appendChild(rli);
+    msgCount++; setStat("msgs", msgCount);
+    if(rewardId && !rewardTitles[rewardId]) loadRewardTitles();
+    if(!isHistory) playKindSound("redeem", false);
+    afterAppend(rNear);
+  }
+
   function addChat(m, opts){
     opts=opts||{};
     var tags=m.tags;
@@ -2033,34 +2264,14 @@
     // run, exactly as for a normal comment.
     var rewardId=tags["custom-reward-id"]||"";
     if(rewardId || tags["msg-id"]==="highlighted-message"){
-      var rNear=isNearBottom();
-      var rli=document.createElement("li"); rli.className="notice redeem";
-      rli.dataset.user=loginKey;
-      if(userBgColors[loginKey]) rli.style.background=userBgColors[loginKey];
-      var rl=document.createElement("span"); rl.className="nlabel"; rl.textContent="チャンネルポイント引き換え";
-      rli.appendChild(rl);
-      // Show WHAT was redeemed and for HOW MANY points: the message
-      // only carries the reward ID, so the name and cost come from
-      // the reward list (loadRewardTitles). The span keeps the ID (and
-      // the msg-id) so the row can be rewritten once that list
-      // arrives or is refreshed. An ID the list does not know yet
-      // triggers a refetch — the reward may have been created or
-      // changed after connecting. A reward that still cannot be
-      // resolved keeps the generic label from rewardLabelFor(), with
-      // the typed input (if any) appended below — the row is always
-      // shown, never dropped.
-      rli.appendChild(document.createTextNode(name+" さんが "));
-      var rName=document.createElement("span"); rName.className="redeem-name";
-      rName.dataset.rewardId=rewardId;
-      rName.dataset.msgId=tags["msg-id"]||"";
-      rName.textContent=rewardLabelFor(rewardId, tags["msg-id"]||"");
-      rli.appendChild(rName);
-      rli.appendChild(document.createTextNode(" を引き換えました"+(text ? "：「"+text+"」" : "")));
-      chatEl.appendChild(rli);
-      msgCount++; msgCountEl.textContent=msgCount;
-      if(rewardId && !rewardTitles[rewardId]) loadRewardTitles();
-      if(!opts.history) playKindSound("redeem", false);
-      afterAppend(rNear);
+      // No self/broadcaster exclusion and no empty-text check here on
+      // purpose: the broadcaster's own redemption, and a redemption
+      // whose typed input is empty, are shown exactly like anyone
+      // else's. The only skip is a duplicate of the SAME redemption
+      // arriving via PubSub as well (own channel) — first source wins.
+      if(!claimRedemption(loginKey, rewardId||("msg:"+tags["msg-id"]), tsMs)){
+        showRedemption(name, loginKey, rewardId, tags["msg-id"]||"", text, !!opts.history);
+      }
       return;
     }
 
@@ -2214,7 +2425,7 @@
     colOrder.forEach(function(id){ if(cells[id]) li.appendChild(cells[id]); });
 
     chatEl.appendChild(li);
-    msgCount++; msgCountEl.textContent=msgCount;
+    msgCount++; setStat("msgs", msgCount);
     afterAppend(wasNear);
     if(!opts.history && bitsAmt>0) playKindSound("bits", false);
     maybeTranslate(text, bodyCell);
@@ -2226,9 +2437,9 @@
     timerId=setInterval(function(){
       var s=Math.floor((Date.now()-connectedAt)/1000);
       var mm=Math.floor(s/60), ss=s%60, hh=Math.floor(mm/60);
-      elapsedEl.textContent=(hh>0?hh+":":"")+(mm%60<10&&hh>0?"0":"")+ (hh>0?mm%60:mm) +":"+(ss<10?"0":"")+ss;
+      setStat("elapsed", (hh>0?hh+":":"")+(mm%60<10&&hh>0?"0":"")+ (hh>0?mm%60:mm) +":"+(ss<10?"0":"")+ss);
     },1000);
-    elapsedEl.textContent="0:00";
+    setStat("elapsed", "0:00");
   }
   function stopElapsed(){ if(timerId){clearInterval(timerId); timerId=null;} }
 
@@ -2279,7 +2490,7 @@
   // can lag minutes behind) is only the last resort. Twitch says a
   // start/stop can take up to a few minutes to be reflected, so no
   // source can match the on-page number at every single second.
-  function showViewerCount(n){ viewerCountEl.textContent=n.toLocaleString("ja-JP")+"人"; }
+  function showViewerCount(n){ setStat("viewer", n.toLocaleString("ja-JP")+"人"); }
   function fetchViewerGql(){
     return gqlFetch("query($login:String!){ user(login:$login){ stream { viewersCount } } }", { login:channel })
       .then(function(j){
@@ -2292,7 +2503,7 @@
   }
   function fetchViewerViaGql(){
     fetchViewerGql().then(function(v){
-      if(v==="offline") viewerCountEl.textContent="オフライン";
+      if(v==="offline") setStat("viewer", "オフライン");
       else showViewerCount(v);
     }).catch(function(){ fetchViewerFallback(); });
   }
@@ -2305,10 +2516,10 @@
         t=(t||"").trim();
         var n=parseInt(t.replace(/,/g,""),10);
         if(!isNaN(n) && /^\d/.test(t)){ showViewerCount(n); }
-        else if(/offline|not live/i.test(t)){ viewerCountEl.textContent="オフライン"; }
+        else if(/offline|not live/i.test(t)){ setStat("viewer", "オフライン"); }
         else throw new Error("unexpected");
       })
-      .catch(function(){ viewerCountEl.textContent="—"; });
+      .catch(function(){ setStat("viewer", "—"); });
   }
   function fetchViewerCount(){
     if(!channel) return;
@@ -2322,7 +2533,7 @@
         .then(function(j){
           var d=j.data && j.data[0];
           if(d && typeof d.viewer_count==="number") showViewerCount(d.viewer_count);
-          else if(j.data) viewerCountEl.textContent="オフライン";
+          else if(j.data) setStat("viewer", "オフライン");
           else fetchViewerViaGql();
         })
         .catch(function(){ fetchViewerViaGql(); });
@@ -2360,15 +2571,15 @@
       .then(function(j){
         var u=j && j.data && j.data.user;
         if(!u) throw new Error("no user");
-        if(!u.stream){ viewTotalEl.textContent="オフライン"; return; }
+        if(!u.stream){ setStat("views", "オフライン"); return; }
         var edges=(u.videos && u.videos.edges) || [];
         var node=edges.length ? edges[0].node : null;
         var sMs=Date.parse(u.stream.createdAt||"");
         var vMs=node ? Date.parse(node.createdAt||"") : NaN;
         if(node && typeof node.viewCount==="number" && !isNaN(sMs) && !isNaN(vMs) && Math.abs(vMs-sMs)<=180000){
-          viewTotalEl.textContent=node.viewCount.toLocaleString("ja-JP")+"回";
+          setStat("views", node.viewCount.toLocaleString("ja-JP")+"回");
         } else {
-          viewTotalEl.textContent="—";
+          setStat("views", "—");
         }
       })
       .catch(function(){ /* keep the last shown value on a transient failure */ });
@@ -2465,7 +2676,7 @@
   function connect(){
     var ch=parseChannel(channelInput.value);
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
-    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); if(viewerCountEl) viewerCountEl.textContent="—"; if(viewTotalEl) viewTotalEl.textContent="—"; }
+    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopRedemptionPubSub(); setStat("viewer", "—"); setStat("views", "—"); }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
     readAuthInputs();
     var wantAuth = !!(auth.user && auth.token);
@@ -2497,7 +2708,7 @@
     };
     ws.onerror=function(){ setStatus("err","接続エラーが発生しました"); };
     ws.onclose=function(){
-      ws=null; stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); isAuthed=false; updateAuthUI();
+      ws=null; stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopRedemptionPubSub(); isAuthed=false; updateAuthUI();
       connectBtn.disabled=false;
       if(manualDisconnect){ disconnectBtn.disabled=true; setStatus("","切断しました"); return; }
       disconnectBtn.disabled=false; // cancels the pending auto-reconnect
@@ -2513,11 +2724,11 @@
       try{ ws.onclose=null; ws.close(); }catch(e){}
       ws=null;
     }
-    stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling();
+    stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopRedemptionPubSub();
     if(!silent){
       manualDisconnect=true; isAuthed=false; clearStreamTitle(); updateAuthUI();
-      if(viewerCountEl) viewerCountEl.textContent="—";
-      if(viewTotalEl) viewTotalEl.textContent="—";
+      setStat("viewer", "—");
+      setStat("views", "—");
       setStatus("","未接続"); connectBtn.disabled=false; disconnectBtn.disabled=true;
       addSystem("切断しました");
     }
@@ -2539,12 +2750,30 @@
         startStreamTitlePolling();
         loadBadgeArt();
         loadRewardTitles();
+        maybeStartRedemptionPubSub();
         break;
       case "PRIVMSG":
         if(paused){ pending.push(m); if(pending.length>500) pending.shift(); }
         else addChat(m);
         break;
       case "USERNOTICE": {
+        // A redemption can also arrive in USERNOTICE form, carrying a
+        // custom-reward-id tag instead of coming as a PRIVMSG. Show it
+        // as a redemption row (never as a generic notice, and never
+        // dropped for having an empty body); if the same redemption
+        // was already shown via PRIVMSG/PubSub, claimRedemption skips
+        // the duplicate.
+        if(m.tags["custom-reward-id"]){
+          var rdLogin=nickFromPrefix(m.prefix), rdKey=rdLogin.toLowerCase();
+          var rdName=m.tags["display-name"]||rdLogin;
+          var rdText=m.params[m.params.length-1]||"";
+          var rdTs=parseInt(m.tags["tmi-sent-ts"]||"",10); if(isNaN(rdTs)) rdTs=Date.now();
+          trackActive(rdKey, rdTs);
+          if(!claimRedemption(rdKey, m.tags["custom-reward-id"], rdTs)){
+            showRedemption(rdName, rdKey, m.tags["custom-reward-id"], m.tags["msg-id"]||"", rdText, false);
+          }
+          break;
+        }
         var sys=(m.tags["system-msg"]||"").trim();
         var id=m.tags["msg-id"]||"";
         var label="通知";
@@ -2693,7 +2922,7 @@
   }
 
   /* ---------- auth (optional login) ---------- */
-  var SCOPES="chat:read chat:edit moderator:read:chatters moderator:manage:chat_messages moderator:manage:banned_users channel:manage:broadcast user:read:subscriptions";
+  var SCOPES="chat:read chat:edit moderator:read:chatters moderator:manage:chat_messages moderator:manage:banned_users channel:manage:broadcast user:read:subscriptions channel:read:redemptions";
   function stripToken(t){ return (t||"").trim().replace(/^oauth:/i,""); }
   /* ---------- login persistence (this browser only) ---------- */
   var LS_KEY="twitchViewerLogin.v1";
@@ -2785,6 +3014,7 @@
         updateAuthUI();
         saveLogin(); // remember for next time (this browser only)
         loadBadgeArt(); // token/Client ID may only have become known now
+        maybeStartRedemptionPubSub(); // own-channel redemption feed may only be startable now
         if(autoConnect && !isAuthed) connect();
         return true;
       })
@@ -3076,7 +3306,7 @@
   disconnectBtn.addEventListener("click", function(){ disconnect(false); });
   channelInput.addEventListener("keydown", function(e){ if(e.key==="Enter") connect(); });
   clearBtn.addEventListener("click", function(){
-    chatEl.innerHTML=""; pending=[]; msgCount=0; msgCountEl.textContent="0";
+    chatEl.innerHTML=""; pending=[]; msgCount=0; setStat("msgs", "0");
   });
   pauseBtn.addEventListener("click", function(){
     paused=!paused;
@@ -3611,16 +3841,73 @@
     });
   });
 
-  /* ---------- join/part log + separate popup window ---------- */
+  /* ---------- join/part log: in-page panel (+ optional popup) ---------- */
   // Every JOIN/PART is recorded here (latest 500) whether or not the
-  // in-chat "入退室を表示" checkbox is on, so the popup can show them all.
+  // in-chat "入退室を表示" checkbox is on, so the panel can show them all.
+  // The log is shown in an IN-PAGE side panel (#joinPanel), not only in a
+  // window.open() popup: this page is often shown embedded in an iframe,
+  // where the browser blocks popups outright (window.open returns null no
+  // matter what the user allows), which is exactly the "別ウィンドウを
+  // 開けませんでした" failure. The panel needs no popup permission and
+  // updates live. A separate-window copy is still available from the
+  // panel's "別ウィンドウ" button for browsers where popups do work;
+  // when it cannot open, the panel simply stays and says so inline —
+  // the log itself is never blocked.
   var joinLog=[]; // {t:ms, kind:"join"|"part", text}
   var joinWin=null;
+  var joinPanelEl=$("joinPanel"), joinListEl=$("joinList"),
+      joinCountEl=$("joinCount"), joinEmptyEl=$("joinEmpty"), joinMsgEl=$("joinMsg"),
+      joinPopBtnEl=$("joinPopBtn");
   function recordJoinPart(kind, text){
     var entry={ t:Date.now(), kind:kind, text:text };
     joinLog.push(entry);
     if(joinLog.length>500) joinLog.shift();
+    appendJoinPanel(entry);
     appendJoinPopup(entry);
+  }
+  function makeJoinRow(doc, entry){
+    var li=doc.createElement("li");
+    li.className=entry.kind;
+    var t=doc.createElement("span"); t.className="time"; t.textContent=fmtTime(new Date(entry.t));
+    li.appendChild(t);
+    li.appendChild(doc.createTextNode((entry.kind==="join"?"→ ":"← ")+entry.text));
+    return li;
+  }
+  function appendJoinPanel(entry){
+    if(!joinListEl) return;
+    if(joinEmptyEl) joinEmptyEl.hidden=true;
+    var nearBottom = (joinListEl.scrollHeight - joinListEl.clientHeight - joinListEl.scrollTop) < 140;
+    joinListEl.appendChild(makeJoinRow(document, entry));
+    while(joinListEl.children.length>500) joinListEl.removeChild(joinListEl.firstChild);
+    if(joinCountEl) joinCountEl.textContent="（"+joinListEl.children.length+"件）";
+    if(joinPanelEl && joinPanelEl.classList.contains("show") && nearBottom){
+      joinListEl.scrollTop=joinListEl.scrollHeight;
+    }
+  }
+  function syncJoinPanel(){
+    if(!joinListEl) return;
+    joinListEl.innerHTML="";
+    joinLog.forEach(function(entry){ joinListEl.appendChild(makeJoinRow(document, entry)); });
+    if(joinEmptyEl) joinEmptyEl.hidden = joinLog.length>0;
+    if(joinCountEl) joinCountEl.textContent = joinLog.length ? "（"+joinLog.length+"件）" : "";
+    joinListEl.scrollTop=joinListEl.scrollHeight;
+  }
+  function openJoinPanel(){
+    if(!joinPanelEl) return;
+    // the chatters drawer shares the right edge; never stack the two
+    if(chattersPanel) chattersPanel.classList.remove("show");
+    syncJoinPanel();
+    joinPanelEl.classList.add("show");
+    if(joinPopBtnEl) joinPopBtnEl.setAttribute("aria-expanded","true");
+  }
+  function closeJoinPanel(){
+    if(!joinPanelEl) return;
+    joinPanelEl.classList.remove("show");
+    if(joinPopBtnEl) joinPopBtnEl.setAttribute("aria-expanded","false");
+  }
+  function toggleJoinPanel(){
+    if(joinPanelEl && joinPanelEl.classList.contains("show")) closeJoinPanel();
+    else openJoinPanel();
   }
   function joinPopupHTML(){
     var css=""
@@ -3651,33 +3938,46 @@
     if(!list) return;
     var emp=d.getElementById("empty");
     if(emp) emp.style.display="none";
-    var li=d.createElement("li");
-    li.className=entry.kind;
-    var t=d.createElement("span"); t.className="time"; t.textContent=fmtTime(new Date(entry.t));
-    li.appendChild(t);
-    li.appendChild(d.createTextNode((entry.kind==="join"?"→ ":"← ")+entry.text));
-    list.appendChild(li);
+    list.appendChild(makeJoinRow(d, entry));
     while(list.children.length>500) list.removeChild(list.firstChild);
     var cnt=d.getElementById("cnt");
     if(cnt) cnt.textContent="（"+list.children.length+"件）";
     var nearBottom = (d.documentElement.scrollHeight - joinWin.innerHeight - (joinWin.pageYOffset||d.documentElement.scrollTop)) < 140;
     if(nearBottom) joinWin.scrollTo(0, d.documentElement.scrollHeight);
   }
-  function openJoinPopup(){
+  function openJoinWindow(){
     if(joinWin && !joinWin.closed){ joinWin.focus(); return; }
-    joinWin=window.open("", "twitchJoinPartLog", "width=400,height=620,menubar=no,toolbar=no,location=no,status=no");
-    if(!joinWin){
-      addSystem("別ウィンドウを開けませんでした。ブラウザのポップアップブロックを許可してから、もう一度押してください。", true);
+    var w=null;
+    try{ w=window.open("", "twitchJoinPartLog", "width=400,height=620,menubar=no,toolbar=no,location=no,status=no"); }catch(e){ w=null; }
+    if(!w){
+      // Not an error for the log itself: the in-page panel is already
+      // showing everything. Say so inline instead of the old dead-end
+      // "allow popups and press again" system message.
+      if(joinMsgEl){
+        joinMsgEl.textContent="この表示方法では別ウィンドウを開けませんでしたが、入退室はこのパネルでそのまま見られます（記録も続いています）。";
+        joinMsgEl.className="";
+      }
       return;
     }
+    joinWin=w;
     var d=joinWin.document;
     d.open(); d.write(joinPopupHTML()); d.close();
     // replay everything recorded so far, then jump to the latest entry
     joinLog.forEach(appendJoinPopup);
     joinWin.scrollTo(0, d.documentElement.scrollHeight);
     joinWin.focus();
+    if(joinMsgEl){
+      joinMsgEl.textContent="入室・退室は、チャット欄の「入退室を表示」がOFFでもここに記録されます（最新500件）。";
+      joinMsgEl.className="";
+    }
   }
-  $("joinPopBtn").addEventListener("click", openJoinPopup);
+  if(joinPopBtnEl) joinPopBtnEl.addEventListener("click", toggleJoinPanel);
+  var joinCloseBtnEl=$("joinCloseBtn");
+  if(joinCloseBtnEl) joinCloseBtnEl.addEventListener("click", closeJoinPanel);
+  var joinWinBtnEl=$("joinWinBtn");
+  if(joinWinBtnEl) joinWinBtnEl.addEventListener("click", openJoinWindow);
+  // opening the chatters drawer closes the join panel (shared right edge)
+  if(chattersBtn) chattersBtn.addEventListener("click", closeJoinPanel);
 
   /* ---------- translation: foreign comments shown with a Japanese translation ---------- */
   // No API key and nothing to type.
