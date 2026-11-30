@@ -190,15 +190,40 @@
      left, comments on the right. body.stream-swapped flips the two
      sides (comments left / video right). On narrow screens the two
      stack vertically instead (video on top, or on the bottom when
-     swapped), so nothing ever scrolls sideways. */
+     swapped), so nothing ever scrolls sideways.
+     The chat column's width comes from --chat-w, set by the split
+     sizing code (sizeSplit): with no user-chosen ratio it is sized so
+     the player area left over is EXACTLY 16:9 for the height on
+     offer — the Twitch player's own shape, no black bars — and the
+     chat takes everything else, so comments stay wide and readable.
+     Dragging #splitDivider (the strip between the two panes) sets a
+     custom ratio instead, which is saved. */
   #stage{flex:1; display:flex; min-height:0; width:100%; min-width:0}
   #streamPane{display:none}
   body.stream-mode #streamPane{
     display:flex; flex-direction:column; flex:1 1 auto; min-width:0; min-height:0;
     background:#000;
   }
-  body.stream-mode main{flex:0 1 430px; min-width:300px; width:auto}
+  body.stream-mode main{flex:0 0 var(--chat-w,430px); min-width:0; width:auto}
   body.stream-mode.stream-swapped #stage{flex-direction:row-reverse}
+  /* draggable divider between the stream pane and the chat: drag it
+     (or focus it and use the arrow keys) to change the split ratio;
+     double-click returns to the default 16:9-fit ratio */
+  #splitDivider{display:none}
+  body.stream-mode #splitDivider{
+    display:flex; flex:0 0 12px; align-items:stretch; justify-content:center;
+    cursor:col-resize; touch-action:none; background:var(--panel-2);
+    border-left:1px solid var(--line); border-right:1px solid var(--line);
+    outline:none; z-index:5; user-select:none; -webkit-user-select:none;
+  }
+  #splitDivider::before{
+    content:""; width:4px; margin:12px 0; border-radius:2px;
+    background:var(--muted); opacity:.55;
+  }
+  #splitDivider:hover::before,
+  #splitDivider:focus-visible::before,
+  #splitDivider.dragging::before{background:var(--accent); opacity:1}
+  body.focus-mode #splitDivider{display:none !important}
   .stream-frame{position:relative; flex:1 1 auto; min-height:0; background:#000}
   .stream-frame iframe{position:absolute; inset:0; width:100%; height:100%; border:0; display:block}
   .stream-placeholder{
@@ -223,6 +248,17 @@
     body.stream-mode #streamPane{flex:0 0 auto; width:100%}
     body.stream-mode .stream-frame{flex:0 0 auto; aspect-ratio:16/9}
     body.stream-mode main{flex:1 1 auto; min-width:0; width:100%}
+    /* stacked: the divider turns horizontal and drags vertically */
+    body.stream-mode #splitDivider{
+      flex:0 0 12px; cursor:row-resize; align-items:center;
+      border-left:0; border-right:0;
+      border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    }
+    body.stream-mode #splitDivider::before{width:auto; height:4px; flex:1; margin:0 12px}
+    /* once the divider has been dragged, the stream pane takes the
+       chosen height instead of its natural 16:9 height */
+    body.stream-mode.split-custom #streamPane{flex:0 0 var(--stream-h,auto)}
+    body.stream-mode.split-custom .stream-frame{flex:1 1 auto; aspect-ratio:auto; min-height:0}
   }
   /* column header: drag the label to reorder, drag the right edge to resize */
   #colHeader{
@@ -436,6 +472,10 @@
   }
   .sound-file-name{color:var(--muted); font-size:12.5px; max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .sound-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:4px}
+  /* ---------- text-to-speech (読み上げ) settings panel ---------- */
+  .tts-rows{display:flex; flex-direction:column; gap:2px; font-size:13.5px; font-weight:700}
+  .tts-rows label{display:inline-flex; align-items:center; gap:6px; min-height:2.25rem; cursor:pointer; color:var(--text)}
+  .tts-rows input[type="checkbox"]{width:18px; height:18px; accent-color:var(--accent)}
   .b-broadcaster{background:#e91916}.b-moderator{background:#00ad03}.b-vip{background:#e005b9}
   .b-subscriber{background:#5a3ec8}.b-founder{background:#c22e7c}.b-prime{background:#00a8e8}
   .b-partner{background:#9146ff}.b-turbo{background:#6441a5}.b-staff{background:#b8860b}
@@ -957,6 +997,7 @@
   <button class="mini-btn" id="chattersBtn" type="button" title="チャット参加者を表示します。自分の配信では公式API（Helix）、それ以外はIRCで確認できた参加者を表示します">👥 参加者リスト</button>
   <button class="mini-btn" id="badgeCfgBtn" type="button" aria-expanded="false" aria-controls="badgeBody" title="表示するバッジの種類を選べます（選んだ内容は保存されます）">🏅 バッジ設定</button>
   <button class="mini-btn" id="soundCfgBtn" type="button" aria-expanded="false" aria-controls="soundBody" title="初コメ／今日初／サブスク／ギフト／ビッツ／引き換えなどのときに鳴る効果音の種類・音量・音源ファイルを設定します（設定は保存されます）">🔔 効果音設定</button>
+  <button class="mini-btn" id="ttsCfgBtn" type="button" aria-expanded="false" aria-controls="ttsBody" title="新しいコメントをブラウザの音声で読み上げます（設定は保存されます）">🔊 読み上げ</button>
   <button class="mini-btn" id="transferBtn" type="button" aria-expanded="false" aria-controls="transferBody" title="設定をファイルに書き出したり、書き出した設定を読み込んだりします。ダウンロードでファイル名が変わって設定が引き継がれないときに使います">💾 設定の移行</button>
   <div class="stats-block">
     <div class="stats-row">
@@ -1155,6 +1196,28 @@
   </div>
 </div>
 
+<div class="badge-body settings-overlay" id="ttsBody" hidden>
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="ttsPanelTitle">
+    <div class="settings-head">
+      <h2 id="ttsPanelTitle">🔊 読み上げ<span class="settings-sub">新しいコメントを、ブラウザ内蔵の音声で読み上げます（外部ソフトは不要です。設定は保存されます）</span></h2>
+      <button class="mini-btn settings-close" type="button" data-close-settings="tts">✕ 閉じる</button>
+    </div>
+    <div class="settings-content">
+    <div class="tts-rows">
+      <label><input type="checkbox" id="ttsOn" /> コメントを読み上げる</label>
+      <label><input type="checkbox" id="ttsName" /> 名前も読み上げる（「○○さん、〜」と読みます）</label>
+      <label><input type="checkbox" id="ttsVary" /> リスナーごとに声を変える</label>
+    </div>
+    <p class="badge-note" style="margin-top:2px">「リスナーごとに声を変える」をONにすると、名前から決まる声の高さ・速さ（日本語の声が複数ある環境では声の種類も）で読み分けます。同じ人はいつも同じ声になります。</p>
+    <div class="sound-actions">
+      <button class="mini-btn" id="ttsTestBtn" type="button">テスト読み上げ</button>
+      <button class="mini-btn" id="ttsStopBtn" type="button">読み上げを止める</button>
+    </div>
+    <p class="badge-note">読み上げるのは、新しく届いたコメントだけです（接続時に読み込む過去コメント、入退室・サブスク・引き換えなどのイベント行は読みません）。長いコメントは途中で切り詰めます。読み上げが溜まってきたら、古いものから捨てて実況に遅れすぎないようにします。声の種類や読み上げ速度は、ブラウザとOSの音声合成の仕組みに依存します。</p>
+    </div>
+  </div>
+</div>
+
 <div id="stage">
 <aside id="streamPane" aria-label="配信画面">
   <div class="stream-frame">
@@ -1167,6 +1230,7 @@
     <a id="streamOpenLink" href="https://www.twitch.tv/" target="_blank" rel="noopener" hidden>Twitchで開く</a>
   </div>
 </aside>
+<div id="splitDivider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="配信画面とコメントの幅の比率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" title="ドラッグで配信画面とコメントの幅の比率を変えられます（ダブルクリックで初期比率に戻ります）"></div>
 <main>
   <div id="colHeader" role="row" aria-label="列ヘッダー（ドラッグで入れ替え、右端ドラッグで幅変更）"></div>
   <div id="chatScroll">
@@ -1180,7 +1244,7 @@
       <p>接続すると過去のコメントも最大30件まで遡って表示します。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
       <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
       <p>入退室だけ見たいときは「入退室を開く」で、画面右のパネルに出せます（ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます）。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・接続時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
-      <p>ツールバーの「🖥 配信＋コメント」を押すと、配信画面（Twitchのプレイヤー）をコメントの横に並べて、本来のTwitchの配信画面のような形で見られます（左が配信画面・右がコメント）。「⇄ 左右入れ替え」を押すと、配信画面とコメントの左右を入れ替えられます。もう一度「🖥 配信＋コメント」を押すと、元のコメントだけの形に戻ります。選んだ並びは保存され、次回開いたときもそのままです。画面が狭いときは、配信画面とコメントが上下に並びます（入れ替えると上下も入れ替わります）。</p>
+      <p>ツールバーの「🖥 配信＋コメント」を押すと、配信画面（Twitchのプレイヤー）をコメントの横に並べて、本来のTwitchの配信画面のような形で見られます（左が配信画面・右がコメント）。「⇄ 左右入れ替え」を押すと、配信画面とコメントの左右を入れ替えられます。もう一度「🖥 配信＋コメント」を押すと、元のコメントだけの形に戻ります。選んだ並びは保存され、次回開いたときもそのままです。配信画面とコメントの間にある仕切りはドラッグで動かせて、幅の比率を好きに変えられます（比率も保存されます）。初期状態では、配信画面が16:9に収まる比率になっていて、コメント欄は残りの幅いっぱいに広がります（画面が小さいときは、コメント欄の最低幅を優先します）。仕切りをダブルクリックすると、その初期比率に戻ります。画面が狭いときは、配信画面とコメントが上下に並びます（入れ替えると上下も入れ替わります）。</p>
     </div>
     <ul id="chat" aria-live="off"></ul>
     <button id="jumpBtn" type="button">↓ 最新へ</button>
@@ -1281,8 +1345,9 @@
   <span>名前をタップして開くユーザーカードでは、リスナーごとにコメントの背景色をカラーパレット（プリセット＋好きな色）から変更できます。選んだ色は保存され、その人のコメント行の背景に付きます。「目立たせる」の色枠とは別々に使えます</span>
   <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
-  <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「⇄ 左右入れ替え」で左右を入れ替えられます。選んだ並びは保存されます）。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
-  <span>ブラウザ版 v2.9（WEB公開版）</span>
+  <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「⇄ 左右入れ替え」で左右を入れ替えられます。選んだ並びは保存されます）。2つの間の仕切りはドラッグで動かせて幅の比率を変えられ、比率も保存されます。初期比率は配信画面が16:9に収まる幅（画面が小さいときはコメント欄の幅を優先）で、仕切りをダブルクリックすると初期比率に戻ります。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
+  <span>ツールバーの「🔊 読み上げ」をONにすると、新しく届いたコメントをブラウザ内蔵の音声で読み上げます（外部ソフトは不要）。過去コメントや入退室・引き換えなどのイベント行は読みません。長いコメントは切り詰め、読み上げが溜まったら古いものから捨てます。「リスナーごとに声を変える」をONにすると、名前から決まる声の高さ・速さ（日本語の声が複数ある環境では声の種類も）で読み分け、同じ人はいつも同じ声になります</span>
+  <span>ブラウザ版 v3.0（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1312,8 +1377,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="2.9";
+  var APP_VERSION="3.0";
   var CHANGELOG={
+    "3.0":{
+      features:["コメントの読み上げを追加した（ブラウザの音声で読みます）","リスナーごとに声を変えられるようにした","「配信＋コメント」のとき、配信画面とコメントの間の仕切りをドラッグして、幅の比率を変えられるようにした（比率は保存されます。仕切りをダブルクリックすると初期比率に戻ります）","「配信＋コメント」の初期比率を、配信画面が16:9に収まる幅にした（画面が小さいときはコメント欄の幅を優先）。コメント欄が広くなり、縦に潰れて読みにくかったのが直ります"],
+      fixes:[]
+    },
     "2.9":{
       features:["配信画面とコメントを並べて表示できるようにした（ツールバーの「🖥 配信＋コメント」）。本来のTwitchの配信画面と同じ並び（左が配信画面・右がコメント）で、「⇄ 左右入れ替え」で左右も入れ替えられます。選んだ並びは保存されます"],
       fixes:[]
@@ -1443,6 +1512,13 @@
     streak:{ on:true, preset:"rising", vol:10 }
   };
   var SOUND_KIND_IDS=["ever","today","sub","gift","bits","redeem","streak"];
+  /* text-to-speech (読み上げ): new live comments read aloud with the
+     browser's built-in speech synthesis. on = master switch (default
+     OFF), name = read the commenter's name too, vary = give each
+     listener their own voice (pitch / rate / voice picked from the
+     name, so the same person always sounds the same). Persisted with
+     the other UI settings. */
+  var ttsCfg={ on:false, name:true, vary:true };
   /* Settings persistence across versions: the storage key is NEVER
      renamed between versions, and a second copy is kept under an
      unversioned stable key. Loading merges whatever a previous version
@@ -1487,12 +1563,14 @@
           statSize: sr ? sr.value : "20",
           focusPos: fp ? fp.value : "tl",
           streamMode: streamLayout.on, streamSwap: streamLayout.swapped,
+          streamRatio: streamLayout.ratio,
           theme:document.documentElement.getAttribute("data-theme")||"",
           colOrder:colOrder.slice(), colWidths:Object.assign({}, colWidths),
           badgeShow:Object.assign({}, badgeShow),
           statHidden:Object.assign({}, statHidden),
           userBg:Object.assign({}, userBgColors),
-          sound:JSON.parse(JSON.stringify(soundCfg))
+          sound:JSON.parse(JSON.stringify(soundCfg)),
+          tts:{ on:ttsCfg.on, name:ttsCfg.name, vary:ttsCfg.vary }
         });
         try{ localStorage.setItem(SETTINGS_KEY, payload); }catch(e){}
         try{ localStorage.setItem(SETTINGS_STABLE_KEY, payload); }catch(e){}
@@ -1513,8 +1591,15 @@
   }
   // stream split layout (配信＋コメント): on = show the Twitch player
   // beside the chat, swapped = comments on the left / stream on the
-  // right flipped. Declared here so loadSettings can restore it.
-  var streamLayout={ on:false, swapped:false };
+  // right flipped. ratio = the chat's share of the stage (width when
+  // side by side, height when stacked) chosen by dragging the
+  // divider; null = the default, where the player area is sized to
+  // exactly 16:9. Declared here so loadSettings can restore it.
+  var streamLayout={ on:false, swapped:false, ratio:null };
+  // split sizing constants (declared here, next to streamLayout,
+  // because loadSettings -> applyStreamLayout -> sizeSplit runs
+  // before the stream section further down is reached)
+  var SPLIT_MIN_CHAT=300, SPLIT_MIN_VIDEO=300, SPLIT_DIVIDER=12;
   function loadSettings(){
     var s=readStoredSettings();
     if(!s || typeof s!=="object") return;
@@ -1556,6 +1641,7 @@
     applyStatsPosition();
     if(typeof s.streamMode==="boolean") streamLayout.on=s.streamMode;
     if(typeof s.streamSwap==="boolean") streamLayout.swapped=s.streamSwap;
+    if(typeof s.streamRatio==="number" && s.streamRatio>0.05 && s.streamRatio<0.9) streamLayout.ratio=s.streamRatio;
     applyStreamLayout();
     if(s.theme==="dark" || s.theme==="light") document.documentElement.setAttribute("data-theme", s.theme);
     else if(s.theme==="") document.documentElement.removeAttribute("data-theme");
@@ -1611,6 +1697,12 @@
         }
       });
     }
+    if(s.tts && typeof s.tts==="object"){
+      if(typeof s.tts.on==="boolean") ttsCfg.on=s.tts.on;
+      if(typeof s.tts.name==="boolean") ttsCfg.name=s.tts.name;
+      if(typeof s.tts.vary==="boolean") ttsCfg.vary=s.tts.vary;
+    }
+    refreshTtsUI();
   }
   loadSettings();
   wireStatNumbers();
@@ -2361,6 +2453,9 @@
 
     // first-comment sound effect (live comments only; history is silent)
     if(!opts.history) playFirstSound(firstFlags, tsMs);
+    // text-to-speech (live ordinary comments only: history, event
+    // rows and redemptions never reach this line)
+    if(!opts.history) ttsOnComment(name, loginKey, text, tsMs);
 
     var wasNear=isNearBottom();
     var li=document.createElement("li"); li.className="msg"+(opts.history?" history":"");
@@ -3782,6 +3877,169 @@
     });
   }
 
+  /* ---------- text-to-speech (読み上げ) ---------- */
+  // New live comments are read aloud with the browser's built-in
+  // speech synthesis (no external software). Only ordinary comments
+  // reach ttsOnComment — history, join/part, subs, redemptions and
+  // the other event rows never do. Utterances are fed to the synth
+  // one at a time from a small queue: if comments arrive faster than
+  // they can be read, the OLDEST queued ones are dropped so the
+  // reading never lags far behind the live chat. Speech is only ever
+  // started after a user gesture (turning the setting ON, or the
+  // test button), which is what the browser autoplay policy needs.
+  var TTS_MAX_QUEUE=3;      // waiting utterances kept (the one speaking is extra)
+  var TTS_MAX_CHARS=100;    // a comment is cut off at this many characters
+  var ttsQueue=[];          // [{ text, loginKey }] waiting to be spoken
+  var ttsBusy=false;        // an utterance is currently being fed/spoken
+  function ttsSupported(){
+    return ("speechSynthesis" in window) && ("SpeechSynthesisUtterance" in window);
+  }
+  // deterministic hash of the login name: the same listener always
+  // maps to the same voice character (never random per comment)
+  function ttsHash(s){
+    var h=0;
+    for(var i=0;i<s.length;i++){ h=((h*31)+s.charCodeAt(i))|0; }
+    return Math.abs(h);
+  }
+  function ttsJaVoices(){
+    if(!ttsSupported()) return [];
+    var vs=[];
+    try{ vs=window.speechSynthesis.getVoices()||[]; }catch(e){}
+    return vs.filter(function(v){ return /^ja([-_]|$)/i.test(v.lang||""); });
+  }
+  // warm the voice list up: getVoices() is often empty until the
+  // browser fires voiceschanged
+  if(ttsSupported()){
+    try{
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.addEventListener("voiceschanged", function(){
+        window.speechSynthesis.getVoices();
+      });
+    }catch(e){}
+  }
+  function ttsCleanText(text){
+    var t=String(text||"");
+    t=t.replace(/https?:\/\/\S+/gi, ""); // never read a raw URL aloud
+    t=t.replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    if(t.length>TTS_MAX_CHARS) t=t.slice(0, TTS_MAX_CHARS)+"、以下省略";
+    return t;
+  }
+  function ttsSpeakNext(){
+    if(ttsBusy) return;
+    var item=ttsQueue.shift();
+    if(!item) return;
+    if(!ttsCfg.on){ ttsQueue.length=0; return; }
+    ttsBusy=true;
+    try{
+      var u=new SpeechSynthesisUtterance(item.text);
+      u.lang="ja-JP";
+      if(ttsCfg.vary){
+        var h=ttsHash(item.loginKey||"");
+        u.pitch=0.7+((h%81)/100);        // 0.70 .. 1.50
+        u.rate=0.88+(((h>>4)%29)/100);   // 0.88 .. 1.16
+        var ja=ttsJaVoices();
+        if(ja.length>1) u.voice=ja[h%ja.length];
+      }else{
+        u.pitch=1; u.rate=1;
+        var ja2=ttsJaVoices();
+        if(ja2.length) u.voice=ja2[0];
+      }
+      var done=false;
+      var finish=function(){
+        if(done) return; done=true;
+        ttsBusy=false;
+        ttsSpeakNext();
+      };
+      u.onend=finish;
+      u.onerror=finish;
+      window.speechSynthesis.speak(u);
+      // safety net: if onend never fires (some browsers drop it),
+      // release the queue after a generous estimate
+      setTimeout(finish, 4000+item.text.length*350);
+    }catch(e){
+      ttsBusy=false;
+      ttsSpeakNext();
+    }
+  }
+  function ttsEnqueue(spoken, loginKey){
+    ttsQueue.push({ text:spoken, loginKey:loginKey });
+    // too far behind: drop the oldest waiting comments first
+    while(ttsQueue.length>TTS_MAX_QUEUE) ttsQueue.shift();
+    ttsSpeakNext();
+  }
+  function ttsStopAll(){
+    ttsQueue.length=0;
+    ttsBusy=false;
+    if(ttsSupported()){ try{ window.speechSynthesis.cancel(); }catch(e){} }
+  }
+  // Called from addChat for every live ordinary comment.
+  function ttsOnComment(name, loginKey, text, tsMs){
+    if(!ttsCfg.on || !ttsSupported()) return;
+    // skip comments replayed long after the fact (e.g. un-pausing)
+    if(Date.now()-tsMs>20000) return;
+    var body=ttsCleanText(text);
+    if(!body) return;
+    var spoken=ttsCfg.name ? (name+"さん、"+body) : body;
+    ttsEnqueue(spoken, loginKey);
+  }
+  /* ----- 読み上げ settings panel wiring ----- */
+  function refreshTtsUI(){
+    var on=$("ttsOn"), nm=$("ttsName"), vr=$("ttsVary");
+    if(on) on.checked=!!ttsCfg.on;
+    if(nm) nm.checked=!!ttsCfg.name;
+    if(vr) vr.checked=!!ttsCfg.vary;
+  }
+  var ttsCfgBtn=$("ttsCfgBtn"), ttsBodyEl=$("ttsBody");
+  (function wireTtsPanel(){
+    var on=$("ttsOn"), nm=$("ttsName"), vr=$("ttsVary");
+    if(on) on.addEventListener("change", function(){
+      ttsCfg.on=on.checked;
+      saveSettings();
+      if(ttsCfg.on){
+        // this click IS the user gesture the autoplay policy needs:
+        // unlock the synth now so later comments can speak
+        if(ttsSupported()){
+          try{
+            window.speechSynthesis.resume();
+            var unlock=new SpeechSynthesisUtterance("");
+            unlock.volume=0;
+            window.speechSynthesis.speak(unlock);
+          }catch(e){}
+        }else{
+          addSystem("このブラウザは音声合成（読み上げ）に対応していません", true);
+        }
+      }else{
+        ttsStopAll();
+      }
+    });
+    if(nm) nm.addEventListener("change", function(){ ttsCfg.name=nm.checked; saveSettings(); });
+    if(vr) vr.addEventListener("change", function(){ ttsCfg.vary=vr.checked; saveSettings(); });
+    var test=$("ttsTestBtn");
+    if(test) test.addEventListener("click", function(){
+      if(!ttsSupported()){
+        addSystem("このブラウザは音声合成（読み上げ）に対応していません", true);
+        return;
+      }
+      try{ window.speechSynthesis.resume(); }catch(e){}
+      // speak the test line even if the master switch is still off,
+      // with the current name/vary choices applied to a sample name
+      var wasOn=ttsCfg.on; ttsCfg.on=true;
+      ttsQueue.length=0;
+      ttsEnqueue(ttsCfg.name ? "テストさん、読み上げのテストです。コメントが読み上げられます" : "読み上げのテストです。コメントが読み上げられます", "test");
+      ttsCfg.on=wasOn;
+    });
+    var stop=$("ttsStopBtn");
+    if(stop) stop.addEventListener("click", function(){ ttsStopAll(); });
+    if(ttsCfgBtn && ttsBodyEl){
+      ttsCfgBtn.addEventListener("click", function(){
+        var willOpen=ttsBodyEl.hidden;
+        ttsBodyEl.hidden=!willOpen;
+        ttsCfgBtn.setAttribute("aria-expanded", willOpen?"true":"false");
+      });
+    }
+    refreshTtsUI();
+  })();
+
   /* ---------- settings transfer (export / import) ----------
      Settings are stored in the browser per file name + folder, so a
      download that comes down under a different name (the browser adds
@@ -3880,7 +4138,8 @@
     { el:authBodyEl, btn:authToggleEl },
     { el:badgeBodyEl, btn:badgeCfgBtn },
     { el:soundBodyEl, btn:soundCfgBtn },
-    { el:transferBodyEl, btn:transferBtn }
+    { el:transferBodyEl, btn:transferBtn },
+    { el:ttsBodyEl, btn:ttsCfgBtn }
   ];
   function closeSettingsEntry(entry){
     if(!entry || !entry.el || entry.el.hidden) return false;
@@ -3918,6 +4177,7 @@
       var entry = key==="auth" ? settingsOverlayEntries[0]
         : key==="badge" ? settingsOverlayEntries[1]
         : key==="sound" ? settingsOverlayEntries[2]
+        : key==="tts" ? settingsOverlayEntries[4]
         : settingsOverlayEntries[3];
       closeSettingsEntry(entry);
     });
@@ -4441,7 +4701,8 @@
   // over http(s) whose host is passed as the "parent" parameter, so
   // the current host is used; opened as a local file there is no host,
   // and the pane explains that instead of showing a broken player.
-  // The choice (on/off + swapped) is saved with the other settings.
+  // The choice (on/off + swapped + divider ratio) is saved with the
+  // other settings.
   var embedChannel="";
   function syncStreamEmbed(){
     var frame=$("streamFrame"), ph=$("streamPlaceholder"), chanEl=$("streamChan"),
@@ -4477,12 +4738,127 @@
       +"&parent="+encodeURIComponent(host)+"&autoplay=true&muted=true";
     if(ph) ph.hidden=true;
   }
+  /* ---------- split sizing: default 16:9 fit + draggable divider ---------- */
+  // The chat used to be pinned at 430px while the fixed columns alone
+  // take ~390px, which crushed the comment text into a narrow vertical
+  // strip. Now the split is sized the other way round: the player
+  // area gets exactly the 16:9 shape of the Twitch player and the
+  // chat takes ALL the width that leaves — and the divider between
+  // the panes can be dragged to any other ratio (saved as
+  // streamLayout.ratio, the chat's share of the stage). Double-click
+  // the divider (or the keyboard) to go back to the default.
+  var splitEffRatio=null; // the chat share currently in effect (default or custom)
+  function splitIsColumn(){
+    return !!(window.matchMedia && window.matchMedia("(max-width:900px)").matches);
+  }
+  function sizeSplit(){
+    if(!streamLayout.on) return;
+    var stage=$("stage"); if(!stage) return;
+    var W=stage.clientWidth, H=stage.clientHeight;
+    if(!W || !H) return;
+    var dv=$("splitDivider");
+    if(splitIsColumn()){
+      if(dv) dv.setAttribute("aria-orientation","horizontal");
+      if(streamLayout.ratio==null){
+        // stacked default: the player keeps its natural 16:9 height
+        document.body.classList.remove("split-custom");
+        splitEffRatio=null;
+        return;
+      }
+      document.body.classList.add("split-custom");
+      var chatH=Math.round(H*streamLayout.ratio);
+      chatH=Math.max(160, Math.min(Math.max(160, H-140), chatH));
+      document.body.style.setProperty("--stream-h", (H-chatH-SPLIT_DIVIDER)+"px");
+      splitEffRatio=chatH/H;
+      if(dv) dv.setAttribute("aria-valuenow", String(Math.round(splitEffRatio*100)));
+      return;
+    }
+    if(dv) dv.setAttribute("aria-orientation","vertical");
+    document.body.classList.remove("split-custom");
+    var chatW;
+    if(streamLayout.ratio!=null){
+      chatW=Math.round(W*streamLayout.ratio);
+    }else{
+      // default: the player area (stage height minus its meta bar)
+      // is exactly 16:9 wide; the chat takes the rest of the width
+      var pane=$("streamPane"), meta=pane ? pane.querySelector(".stream-meta") : null;
+      var metaH=meta ? meta.offsetHeight : 37;
+      chatW=W-SPLIT_DIVIDER-Math.round((H-metaH)*16/9);
+    }
+    var maxChat=W-SPLIT_MIN_VIDEO-SPLIT_DIVIDER;
+    chatW=Math.max(SPLIT_MIN_CHAT, Math.min(Math.max(SPLIT_MIN_CHAT, maxChat), chatW));
+    document.body.style.setProperty("--chat-w", chatW+"px");
+    splitEffRatio=chatW/W;
+    if(dv) dv.setAttribute("aria-valuenow", String(Math.round(splitEffRatio*100)));
+  }
+  function wireSplitDivider(){
+    var dv=$("splitDivider"); if(!dv) return;
+    var dragging=false;
+    function applyDrag(e){
+      var stage=$("stage"); if(!stage) return;
+      var r=stage.getBoundingClientRect();
+      var size, total;
+      if(splitIsColumn()){
+        total=r.height;
+        // swapped stacking puts the chat on top, the stream below
+        size=streamLayout.swapped ? (e.clientY-r.top) : (r.bottom-e.clientY);
+        size=Math.max(160, Math.min(Math.max(160, total-140), size));
+      }else{
+        total=r.width;
+        // swapped puts the chat on the left, the stream on the right
+        size=streamLayout.swapped ? (e.clientX-r.left) : (r.right-e.clientX);
+        size=Math.max(SPLIT_MIN_CHAT, Math.min(Math.max(SPLIT_MIN_CHAT, total-SPLIT_MIN_VIDEO-SPLIT_DIVIDER), size));
+      }
+      if(total>0) streamLayout.ratio=size/total;
+      sizeSplit();
+    }
+    dv.addEventListener("pointerdown", function(e){
+      if(!streamLayout.on) return;
+      dragging=true; dv.classList.add("dragging");
+      try{ dv.setPointerCapture(e.pointerId); }catch(err){}
+      applyDrag(e);
+      e.preventDefault();
+    });
+    dv.addEventListener("pointermove", function(e){ if(dragging) applyDrag(e); });
+    function endDrag(){
+      if(!dragging) return;
+      dragging=false; dv.classList.remove("dragging");
+      saveSettings();
+    }
+    dv.addEventListener("pointerup", endDrag);
+    dv.addEventListener("pointercancel", endDrag);
+    dv.addEventListener("dblclick", function(){
+      // back to the default ratio (player exactly 16:9)
+      streamLayout.ratio=null;
+      sizeSplit();
+      saveSettings();
+    });
+    dv.addEventListener("keydown", function(e){
+      if(!streamLayout.on) return;
+      var grow=(e.key==="ArrowRight" || e.key==="ArrowUp");
+      var shrink=(e.key==="ArrowLeft" || e.key==="ArrowDown");
+      if(!grow && !shrink) return;
+      e.preventDefault();
+      var base=(streamLayout.ratio!=null) ? streamLayout.ratio
+        : (splitEffRatio!=null ? splitEffRatio : 0.3);
+      streamLayout.ratio=Math.max(0.12, Math.min(0.85, base+(grow?0.02:-0.02)));
+      sizeSplit();
+      saveSettings();
+    });
+  }
+  wireSplitDivider();
+  // keep the split fitted when the window changes size: a custom
+  // ratio scales with the stage, the default re-fits the player to
+  // exactly 16:9 at the new size
+  window.addEventListener("resize", function(){ sizeSplit(); });
+
   function applyStreamLayout(){
     document.body.classList.toggle("stream-mode", streamLayout.on);
     document.body.classList.toggle("stream-swapped", streamLayout.on && streamLayout.swapped);
     var sb=$("streamBtn"), wb=$("swapBtn");
     if(sb) sb.setAttribute("aria-pressed", streamLayout.on?"true":"false");
     if(wb) wb.disabled=!streamLayout.on;
+    sizeSplit();
     syncStreamEmbed();
     // keep the view pinned to the latest comment after the layout change
     if(autoScrollChk.checked) scrollEl.scrollTop=scrollEl.scrollHeight;
@@ -4652,6 +5028,7 @@
     document.body.classList.remove("gate-locked");
     gateScreenEl.hidden=true;
     syncStreamEmbed(); // the embed waits for the gate, load it now if shown
+    sizeSplit(); // the stage only has real measurements once the gate lifts
     // hand the gate token to the existing chat login, so every
     // logged-in feature works without any manual token entry
     authUserEl.value=gateUser.login;
