@@ -486,6 +486,11 @@
     border-radius:7px; padding:4px 6px; font-size:13px; font-family:inherit; min-height:2.25rem; max-width:100%;
   }
   .tts-vv-status{color:var(--muted); font-size:12.5px}
+  .tts-vv-help{flex-basis:100%; border:1px solid var(--line); background:var(--panel-2); border-radius:8px; padding:8px 10px; font-size:12.5px; line-height:1.6; color:var(--text); text-align:left}
+  .tts-vv-help p{margin:0 0 6px}
+  .tts-vv-help p:last-child{margin-bottom:0}
+  .tts-vv-help ol{margin:0 0 6px; padding-left:1.5em}
+  .tts-vv-help code{background:var(--panel); border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:12px; word-break:break-all}
   .b-broadcaster{background:#e91916}.b-moderator{background:#00ad03}.b-vip{background:#e005b9}
   .b-subscriber{background:#5a3ec8}.b-founder{background:#c22e7c}.b-prime{background:#00a8e8}
   .b-partner{background:#9146ff}.b-turbo{background:#6441a5}.b-staff{background:#b8860b}
@@ -1228,13 +1233,25 @@
       </label>
       <button class="mini-btn" id="ttsVvLoadBtn" type="button">話者リストを取得</button>
       <span class="tts-vv-status" id="ttsVvStatus"></span>
+      <button class="mini-btn" id="ttsVvHelpBtn" type="button" aria-expanded="false">つながらないときは</button>
+      <div class="tts-vv-help" id="ttsVvHelp" hidden>
+        <p>ブラウザ版からVOICEVOXにつなぐには、初回だけVOICEVOX側で「このページからの接続を許可する」設定が必要です（VOICEVOXは初期設定のままでは、ネット上のページからの接続を受け付けません）。</p>
+        <ol>
+          <li>VOICEVOXを起動したまま、ブラウザの新しいタブで <code>http://127.0.0.1:50021/setting</code> を開く</li>
+          <li>「Allow Origin」の欄に、このページのアドレス <code id="ttsVvOrigin"></code> を入れる（最後に「/」は付けない）</li>
+          <li>「CORS Policy Mode」は <code>localapps</code> のままにする</li>
+          <li>VOICEVOXを一度終了して、起動し直す（再起動しないと設定が反映されません）</li>
+          <li>この画面に戻って「話者リストを取得」をもう一度押す</li>
+        </ol>
+        <p>Chromeが「ローカルネットワーク内のデバイスへの接続を許可しますか」と聞いてきたら「許可」を選んでください。それでもつながらないときは、VOICEVOXが起動しているかを確認してください。</p>
+      </div>
     </div>
     <p class="badge-note" style="margin-top:2px">「リスナーごとに声を変える」をONにすると、名前から決まる声で読み分けます。同じ人はいつも同じ声になります（ブラウザの声では声の高さ・速さと声の種類、VOICEVOXでは話者と声の高さ・速さが名前ごとに決まります）。</p>
     <div class="sound-actions">
       <button class="mini-btn" id="ttsTestBtn" type="button">テスト読み上げ</button>
       <button class="mini-btn" id="ttsStopBtn" type="button">読み上げを止める</button>
     </div>
-    <p class="badge-note">読み上げるのは、新しく届いたコメントだけです（接続時に読み込む過去コメント、入退室・サブスク・引き換えなどのイベント行は読みません）。長いコメントは途中で切り詰めます。読み上げが溜まってきたら、古いものから捨てて実況に遅れすぎないようにします。ブラウザの声の種類や読み上げ速度は、ブラウザとOSの音声合成の仕組みに依存します。VOICEVOXを使うときは、VOICEVOXを起動したままにしておいてください（起動していないときのコメントは読み上げられません）。</p>
+    <p class="badge-note">読み上げるのは、新しく届いたコメントだけです（接続時に読み込む過去コメント、入退室・サブスク・引き換えなどのイベント行は読みません）。長いコメントは途中で切り詰めます。読み上げが溜まってきたら、古いものから捨てて実況に遅れすぎないようにします。ブラウザの声の種類や読み上げ速度は、ブラウザとOSの音声合成の仕組みに依存します。VOICEVOXを使うときは、VOICEVOXを起動したままにしておいてください（起動していないときのコメントは読み上げられません）。ブラウザ版でVOICEVOXを使うには、初回だけVOICEVOX側の許可設定が必要です（上の「つながらないときは」の手順を見てください）。</p>
     </div>
   </div>
 </div>
@@ -1367,8 +1384,8 @@
   <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
   <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「⇄ 左右入れ替え」で左右を入れ替えられます。選んだ並びは保存されます）。2つの間の仕切りはドラッグで動かせて幅の比率を変えられ、比率も保存されます。初期比率は配信画面が16:9に収まる幅（画面が小さいときはコメント欄の幅を優先）で、仕切りをダブルクリックすると初期比率に戻ります。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
-  <span>ツールバーの「🔊 読み上げ」をONにすると、新しく届いたコメントを音声で読み上げます。過去コメントや入退室・引き換えなどのイベント行は読みません。長いコメントは切り詰め、読み上げが溜まったら古いものから捨てます。「リスナーごとに声を変える」をONにすると、名前から決まる声で読み分け、同じ人はいつも同じ声になります。読み上げ方法は「ブラウザの声」と「VOICEVOX」から選べます。VOICEVOXを選ぶと、PCで起動している無料のVOICEVOXの声（ずんだもん等）で読み上げます（声のデータはVOICEVOX側のものを使い、このページには含まれません）。話者は読み上げ設定の「話者リストを取得」から選べ、初期値は、あれば ずんだもん（ノーマル）です</span>
-  <span>ブラウザ版 v3.1（WEB公開版）</span>
+  <span>ツールバーの「🔊 読み上げ」をONにすると、新しく届いたコメントを音声で読み上げます。過去コメントや入退室・引き換えなどのイベント行は読みません。長いコメントは切り詰め、読み上げが溜まったら古いものから捨てます。「リスナーごとに声を変える」をONにすると、名前から決まる声で読み分け、同じ人はいつも同じ声になります。読み上げ方法は「ブラウザの声」と「VOICEVOX」から選べます。VOICEVOXを選ぶと、PCで起動している無料のVOICEVOXの声（ずんだもん等）で読み上げます（声のデータはVOICEVOX側のものを使い、このページには含まれません）。話者は読み上げ設定の「話者リストを取得」から選べ、初期値は、あれば ずんだもん（ノーマル）です。ブラウザ版でVOICEVOXにつなぐには、初回だけVOICEVOX側の許可設定が必要です：VOICEVOXを起動したままブラウザで http://127.0.0.1:50021/setting を開き、「Allow Origin」にこのページのアドレス（https://kiuyoshida.github.io）を入れて、CORS Policy Modeは localapps のまま、VOICEVOXを再起動してください。そのあと「話者リストを取得」を押すと話者が選べます（読み上げ設定内の「つながらないときは」にも同じ手順があります）</span>
+  <span>ブラウザ版 v3.2（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1398,8 +1415,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.1";
+  var APP_VERSION="3.2";
   var CHANGELOG={
+    "3.2":{
+      features:[],
+      fixes:["ブラウザ版でVOICEVOXの「話者リストを取得」を押しても何も出なかったのを直した（VOICEVOXは初期設定のままではネット上のページからの接続を受け付けないため、初回だけVOICEVOX側の許可設定が必要です。取得に失敗したとき、その場に設定手順が表示されるようになりました）"]
+    },
     "3.1":{
       features:["VOICEVOX連携を追加した（VOICEVOXを起動しておくと、ずんだもん等の声で読み上げます）"],
       fixes:[]
@@ -3976,6 +3997,15 @@
     var el=$("ttsVvStatus");
     if(el) el.textContent=text||"";
   }
+  // The one-time VOICEVOX-side setup steps (Allow Origin) live in a
+  // help block inside the panel. A failed connection opens it on the
+  // spot: the bare "could not connect" line alone left users stuck,
+  // because the missing step is on the VOICEVOX side, not here.
+  function vvShowHelp(show){
+    var help=$("ttsVvHelp"), btn=$("ttsVvHelpBtn");
+    if(help) help.hidden=!show;
+    if(btn) btn.setAttribute("aria-expanded", show?"true":"false");
+  }
   function vvFillSpeakerSelect(){
     var sel=$("ttsVvSpeaker");
     if(!sel) return;
@@ -4031,12 +4061,14 @@
           flat.forEach(function(sp){ if(sp.id===ttsCfg.vvSpeaker) ttsCfg.vvSpeakerName=sp.label; });
         }
         vvFillSpeakerSelect();
+        vvShowHelp(false);
         vvSetStatus("話者リストを取得しました（"+flat.length+"件）");
       })
       .catch(function(){
         vvLoading=false;
-        vvSetStatus("VOICEVOXに接続できませんでした。VOICEVOXが起動しているか確認してください");
-        if(manual) addSystem("VOICEVOXに接続できませんでした。VOICEVOXを起動してから、もう一度押してください", true);
+        vvSetStatus("VOICEVOXに接続できませんでした。下の手順（初回の許可設定）を確認してください");
+        vvShowHelp(true);
+        if(manual) addSystem("VOICEVOXに接続できませんでした。読み上げ設定内の手順（VOICEVOX側の「Allow Origin」にこのページのアドレスを許可する初回設定）を確認してください", true);
       });
   }
   function vvPickSpeaker(loginKey){
@@ -4089,8 +4121,9 @@
         // VOICEVOX not running (or unreachable): live comments fail
         // silently; the test utterance reports it so the user can tell
         if(item.test){
-          vvSetStatus("VOICEVOXに接続できませんでした。VOICEVOXが起動しているか確認してください");
-          addSystem("VOICEVOXに接続できませんでした。VOICEVOXを起動してから、もう一度テストしてください", true);
+          vvSetStatus("VOICEVOXに接続できませんでした。下の手順（初回の許可設定）を確認してください");
+          vvShowHelp(true);
+          addSystem("VOICEVOXに接続できませんでした。読み上げ設定内の手順（VOICEVOX側の「Allow Origin」にこのページのアドレスを許可する初回設定）を確認してください", true);
         }
         finish();
       });
@@ -4218,6 +4251,16 @@
     });
     var vvLoadBtn=$("ttsVvLoadBtn");
     if(vvLoadBtn) vvLoadBtn.addEventListener("click", function(){ vvLoadSpeakers(true); });
+    // the help block names the exact origin to allow in VOICEVOX's
+    // settings: this page's own origin, read at runtime so the text
+    // is right wherever the page is hosted
+    var vvOriginEl=$("ttsVvOrigin");
+    if(vvOriginEl) vvOriginEl.textContent=(location.origin && location.origin!=="null") ? location.origin : "https://kiuyoshida.github.io";
+    var vvHelpBtn=$("ttsVvHelpBtn");
+    if(vvHelpBtn) vvHelpBtn.addEventListener("click", function(){
+      var help=$("ttsVvHelp");
+      vvShowHelp(help ? help.hidden : true);
+    });
     var vvSel=$("ttsVvSpeaker");
     if(vvSel) vvSel.addEventListener("change", function(){
       var id=parseInt(vvSel.value,10);
