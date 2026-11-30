@@ -319,6 +319,11 @@
   .settings-close{flex:none}
   .settings-content{padding:12px 16px 18px; overflow-y:auto; min-height:0}
   .settings-content.auth-content{display:flex; flex-direction:column; gap:10px}
+  /* ---------- update notes panel (shown once after an update) ---------- */
+  .update-sec{margin:0 0 14px}
+  .update-sec:last-child{margin-bottom:2px}
+  .update-sec h3{font-size:14px; margin:0 0 6px; color:var(--accent)}
+  .update-list{margin:0; padding-left:20px; font-size:14px; line-height:1.75}
   @media (max-width:560px){
     .settings-overlay{padding:12px 8px}
     .settings-panel{max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); border-radius:13px}
@@ -398,6 +403,16 @@
   .auth-body[hidden]{display:none}
   #authState{font-size:12px; font-weight:600; color:var(--muted)}
   #authState.ok{color:var(--ok)}
+  /* connected stream's title, shown in the login bar right beside the
+     logged-in ID: one compact line, long titles truncate with an
+     ellipsis (the full title is in the tooltip) */
+  #authStreamTitle{
+    font-size:12px; font-weight:600; color:var(--text);
+    flex:0 1 auto; min-width:0; max-width:min(560px,62vw);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  #authStreamTitle[hidden]{display:none !important}
+  #authStreamTitle.offline{color:var(--muted); font-weight:400}
   /* #authBody itself is the overlay (see .settings-overlay above); the
      flex column layout lives on its inner .settings-content instead */
   .auth-body{width:100%}
@@ -701,7 +716,7 @@
 </header>
 
 <div class="authbar">
-  <button class="auth-toggle" id="authToggle" type="button" aria-expanded="false" aria-controls="authBody"><span class="chev" aria-hidden="true">▸</span> ログイン（任意）— 自分として送信・モデレーション・参加者リスト <span id="authState">未ログイン（匿名で接続します）</span></button>
+  <button class="auth-toggle" id="authToggle" type="button" aria-expanded="false" aria-controls="authBody"><span class="chev" aria-hidden="true">▸</span> ログイン（任意）— 自分として送信・モデレーション・参加者リスト <span id="authState">未ログイン（匿名で接続します）</span><span id="authStreamTitle" hidden></span></button>
 </div>
 
 <div class="auth-body settings-overlay" id="authBody" hidden>
@@ -1043,6 +1058,25 @@
   <button class="btn btn-primary" id="sendBtn" type="button">送信</button>
 </div>
 
+<div class="settings-overlay" id="updateBody" hidden>
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="updatePanelTitle">
+    <div class="settings-head">
+      <h2 id="updatePanelTitle">アップデート内容<span class="settings-sub" id="updateVersion"></span></h2>
+      <button class="mini-btn settings-close" type="button" id="updateCloseBtn">✕ 閉じる</button>
+    </div>
+    <div class="settings-content">
+      <div class="update-sec" id="updateFeaturesSec" hidden>
+        <h3>追加された機能</h3>
+        <ul class="update-list" id="updateFeatures"></ul>
+      </div>
+      <div class="update-sec" id="updateFixesSec" hidden>
+        <h3>バグの修正</h3>
+        <ul class="update-list" id="updateFixes"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="userCard" role="dialog" aria-modal="true" aria-label="ユーザーカード">
   <div class="uc-panel">
     <div class="uc-head">
@@ -1092,7 +1126,7 @@
   <span>名前をタップして開くユーザーカードでは、リスナーごとにコメントの背景色をカラーパレット（プリセット＋好きな色）から変更できます。選んだ色は保存され、その人のコメント行の背景に付きます。「目立たせる」の色枠とは別々に使えます</span>
   <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
-  <span>ブラウザ版 v2.2（WEB公開版）</span>
+  <span>ブラウザ版 v2.4（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1109,11 +1143,47 @@
       pauseBtn=$("pauseBtn"), clearBtn=$("clearBtn"), jumpBtn=$("jumpBtn"), themeBtn=$("themeBtn"),
       viewerCountEl=$("viewerCount"), activeCountEl=$("activeCount"), viewTotalEl=$("viewTotal");
   var authUserEl=$("authUser"), authTokenEl=$("authToken"), authClientIdEl=$("authClientId"),
-      authRedirectEl=$("authRedirect"), authStateEl=$("authState"), authMsgEl=$("authMsg"),
+      authRedirectEl=$("authRedirect"), authStateEl=$("authState"), authStreamTitleEl=$("authStreamTitle"), authMsgEl=$("authMsg"),
       authBodyEl=$("authBody"), authToggleEl=$("authToggle"), sendBarEl=$("sendBar"), sendInputEl=$("sendInput"),
       sendAsEl=$("sendAs"), sendBtnEl=$("sendBtn"), modBarEl=$("modBar"), modTargetEl=$("modTarget"),
       chattersBtn=$("chattersBtn"), chattersPanel=$("chattersPanel"), chattersListEl=$("chattersList"),
       chattersMsgEl=$("chattersMsg"), chattersCountEl=$("chattersCount");
+
+  /* ---------- app version + update notes ---------- */
+  // On the first launch after an update, the gate-passed viewer shows
+  // an "アップデート内容" panel (features / bug fixes in separate
+  // sections). CHANGELOG is keyed by version; add an entry here for
+  // each release. The version the user last saw is kept in
+  // SEEN_VERSION_KEY and only written when the panel is closed (or
+  // when there is nothing to show), so the panel appears exactly once.
+  var APP_VERSION="2.4";
+  var CHANGELOG={
+    "2.4":{
+      features:["ログイン中のIDの横に、接続中の配信タイトルを表示するようにした"],
+      fixes:[]
+    },
+    "2.3":{
+      features:["アップデート後の最初の起動で、更新内容（追加された機能／バグの修正）を表示するようにした"],
+      fixes:[]
+    }
+  };
+  var SEEN_VERSION_KEY="twitchViewerSeenVersion.v1";
+  // Snapshot, taken before anything in this script writes to
+  // localStorage: did this browser already hold data from a previous
+  // version (settings / login / seen names / gate token)? A v2.2 user
+  // updating to v2.3 has no SEEN_VERSION_KEY yet but does have other
+  // data, so the notes are shown to them; a completely new user has
+  // nothing at all, so nothing is shown and the version is just
+  // recorded. (The gate token of a brand-new user is only saved later,
+  // during the auth round-trip, so it cannot pollute this snapshot.)
+  var bootHadSavedData=(function(){
+    try{
+      var keys=["twitchViewerSettings.v1","twitchViewerSettings","twitchViewerLogin.v1",
+                "twitchViewerSeen.v1","twitchViewerSoundData.v1","twitchViewerGate.v1"];
+      for(var i=0;i<keys.length;i++){ if(localStorage.getItem(keys[i])!==null) return true; }
+      return false;
+    }catch(e){ return false; }
+  })();
 
   var ws=null, channel="", connectedAt=0, timerId=null, reconnectTimer=null;
   var msgCount=0, paused=false, pickUser="", manualDisconnect=false, reconnectDelay=2000;
@@ -2204,10 +2274,92 @@
     if(viewsTimer){ clearInterval(viewsTimer); viewsTimer=null; }
   }
 
+  /* ---------- stream title next to the logged-in ID ---------- */
+  // The current title of the connected channel's stream, shown in the
+  // login bar right beside the logged-in ID (#authStreamTitle, next to
+  // #authState). Fetched over the same no-login public GraphQL route as
+  // the viewer count (user.stream.title; broadcastTitle is tried as the
+  // fallback field name), refreshed on the same ~30s cadence while
+  // connected, and re-fetched whenever the connected channel changes.
+  // Offline shows a short "（配信していません）" instead of a title;
+  // while disconnected (or before the first fetch answers) the title
+  // part is not shown at all.
+  var streamTitleTimer=null;
+  var streamTitleState={ channel:"", title:null }; // title: live title string, or null
+  var streamTitleKnown=false; // false until the first fetch for this channel answers
+  function renderStreamTitle(){
+    if(!authStreamTitleEl) return;
+    if(!channel || streamTitleState.channel!==channel || !streamTitleKnown){
+      authStreamTitleEl.hidden=true;
+      authStreamTitleEl.textContent="";
+      authStreamTitleEl.removeAttribute("title");
+      authStreamTitleEl.classList.remove("offline");
+      return;
+    }
+    authStreamTitleEl.hidden=false;
+    if(streamTitleState.title){
+      authStreamTitleEl.textContent="配信: "+streamTitleState.title;
+      authStreamTitleEl.title="接続中の配信タイトル: "+streamTitleState.title;
+      authStreamTitleEl.classList.remove("offline");
+    } else {
+      authStreamTitleEl.textContent="（配信していません）";
+      authStreamTitleEl.title="接続中のチャンネル #"+channel+" は現在配信していません";
+      authStreamTitleEl.classList.add("offline");
+    }
+  }
+  function setStreamTitle(forChannel, title){
+    if(forChannel!==channel) return; // channel changed while fetching
+    streamTitleState={ channel:forChannel, title:title||null };
+    streamTitleKnown=true;
+    renderStreamTitle();
+  }
+  function fetchStreamTitle(){
+    if(!channel) return;
+    var forChannel=channel;
+    gqlFetch("query($login:String!){ user(login:$login){ stream { title } } }", { login:forChannel })
+      .then(function(j){
+        if(forChannel!==channel) return;
+        var u=j && j.data && j.data.user;
+        if(!u) throw new Error("no user");
+        if(!u.stream){ setStreamTitle(forChannel, null); return; }
+        if(typeof u.stream.title==="string"){ setStreamTitle(forChannel, u.stream.title); return; }
+        // live, but that field name carried no title: try the other name
+        return gqlFetch("query($login:String!){ user(login:$login){ stream { broadcastTitle } } }", { login:forChannel })
+          .then(function(j2){
+            if(forChannel!==channel) return;
+            var u2=j2 && j2.data && j2.data.user;
+            var t=(u2 && u2.stream && typeof u2.stream.broadcastTitle==="string") ? u2.stream.broadcastTitle : "";
+            setStreamTitle(forChannel, t||null);
+          });
+      })
+      .catch(function(){ /* keep the last shown title on a transient failure */ });
+  }
+  function startStreamTitlePolling(){
+    stopStreamTitlePolling();
+    // on a reconnect to the same channel, keep the title already shown
+    // until the fresh fetch answers; a different channel starts blank
+    if(streamTitleState.channel!==channel){
+      streamTitleState={ channel:channel, title:null };
+      streamTitleKnown=false;
+    }
+    renderStreamTitle();
+    fetchStreamTitle();
+    streamTitleTimer=setInterval(fetchStreamTitle, 30000);
+  }
+  function stopStreamTitlePolling(){
+    if(streamTitleTimer){ clearInterval(streamTitleTimer); streamTitleTimer=null; }
+  }
+  function clearStreamTitle(){
+    stopStreamTitlePolling();
+    streamTitleState={ channel:"", title:null };
+    streamTitleKnown=false;
+    renderStreamTitle();
+  }
+
   function connect(){
     var ch=parseChannel(channelInput.value);
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
-    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); if(viewerCountEl) viewerCountEl.textContent="—"; if(viewTotalEl) viewTotalEl.textContent="—"; }
+    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); if(viewerCountEl) viewerCountEl.textContent="—"; if(viewTotalEl) viewTotalEl.textContent="—"; }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
     readAuthInputs();
     var wantAuth = !!(auth.user && auth.token);
@@ -2239,7 +2391,7 @@
     };
     ws.onerror=function(){ setStatus("err","接続エラーが発生しました"); };
     ws.onclose=function(){
-      ws=null; stopElapsed(); stopViewerPolling(); stopViewsPolling(); isAuthed=false; updateAuthUI();
+      ws=null; stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); isAuthed=false; updateAuthUI();
       connectBtn.disabled=false;
       if(manualDisconnect){ disconnectBtn.disabled=true; setStatus("","切断しました"); return; }
       disconnectBtn.disabled=false; // cancels the pending auto-reconnect
@@ -2255,9 +2407,9 @@
       try{ ws.onclose=null; ws.close(); }catch(e){}
       ws=null;
     }
-    stopElapsed(); stopViewerPolling(); stopViewsPolling();
+    stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling();
     if(!silent){
-      manualDisconnect=true; isAuthed=false; updateAuthUI();
+      manualDisconnect=true; isAuthed=false; clearStreamTitle(); updateAuthUI();
       if(viewerCountEl) viewerCountEl.textContent="—";
       if(viewTotalEl) viewTotalEl.textContent="—";
       setStatus("","未接続"); connectBtn.disabled=false; disconnectBtn.disabled=true;
@@ -2278,6 +2430,7 @@
         loadHistory();
         startViewerPolling();
         startViewsPolling();
+        startStreamTitlePolling();
         loadBadgeArt();
         loadRewardTitles();
         break;
@@ -3854,6 +4007,54 @@
       gateFragmentError="Twitchの認証がキャンセルされました。";
     }
   })();
+  /* ---------- update notes: show once after an update ---------- */
+  // Called only from gatePass(), so the panel can never appear for
+  // someone who has not passed the subscriber gate.
+  var updateBodyEl=$("updateBody");
+  function saveSeenVersion(){
+    try{ localStorage.setItem(SEEN_VERSION_KEY, APP_VERSION); }catch(e){}
+  }
+  function closeUpdateNotes(){
+    if(updateBodyEl) updateBodyEl.hidden=true;
+    saveSeenVersion();
+  }
+  function fillUpdateList(ul, sec, items){
+    ul.innerHTML="";
+    (items||[]).forEach(function(t){
+      var li=document.createElement("li");
+      li.textContent=t;
+      ul.appendChild(li);
+    });
+    sec.hidden=!(items && items.length);
+  }
+  function maybeShowUpdateNotes(){
+    if(!updateBodyEl) { saveSeenVersion(); return; }
+    var last=null;
+    try{ last=localStorage.getItem(SEEN_VERSION_KEY); }catch(e){}
+    if(last===APP_VERSION) return; // already seen this version
+    if(!last && !bootHadSavedData){ saveSeenVersion(); return; } // brand-new user: record only
+    var notes=CHANGELOG[APP_VERSION];
+    if(!notes){ saveSeenVersion(); return; }
+    $("updateVersion").textContent="ブラウザ版 v"+APP_VERSION;
+    fillUpdateList($("updateFeatures"), $("updateFeaturesSec"), notes.features);
+    fillUpdateList($("updateFixes"), $("updateFixesSec"), notes.fixes);
+    updateBodyEl.hidden=false;
+  }
+  if(updateBodyEl){
+    $("updateCloseBtn").addEventListener("click", closeUpdateNotes);
+    // a tap on the dimmed backdrop (not on the panel itself) closes too
+    updateBodyEl.addEventListener("click", function(e){
+      if(e.target===updateBodyEl) closeUpdateNotes();
+    });
+    // Esc closes the panel (capture phase, so the generic Esc handler
+    // behind it does not also act while the panel is up)
+    document.addEventListener("keydown", function(e){
+      if(e.key==="Escape" && !updateBodyEl.hidden){
+        e.stopPropagation();
+        closeUpdateNotes();
+      }
+    }, true);
+  }
   function gatePass(){
     document.body.classList.remove("gate-locked");
     gateScreenEl.hidden=true;
@@ -3865,6 +4066,8 @@
     setAuthMsg("サブスク確認OK： @"+gateUser.login+" としてログインしました。そのまま自動で接続します。", "ok");
     updateAuthUI();
     validateToken(true);
+    // first launch after an update: show what changed (once)
+    maybeShowUpdateNotes();
   }
   function gateVerify(token){
     gateShow("checking");
