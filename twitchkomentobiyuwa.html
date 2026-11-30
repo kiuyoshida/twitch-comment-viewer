@@ -4011,6 +4011,11 @@
   var GATE_CLIENT_ID="a6bdq17o12jykc76xsrpeugbie8md1";
   var GATE_BROADCASTER_ID="127122504"; // kiu_yoshida's user id (fixed)
   var GATE_CHANNEL_LOGIN="kiu_yoshida";
+  // exception list: Twitch login names (lowercase) that pass the
+  // gate without a subscription (channel owner / subscriber /
+  // exception-listed are the three ways through). The check uses the
+  // login fetched from Helix /users and is case-insensitive.
+  var GATE_EXCEPTION_LIST=["cafelatteoishi"];
   var GATE_LS_KEY="twitchViewerGate.v1";
   var GATE_STATE_KEY="twitchViewerGateState.v1";
   var gateScreenEl=$("gateScreen"), gateCheckingEl=$("gateChecking"),
@@ -4163,6 +4168,7 @@
       if(!u) throw { gateKind:"network" };
       gateUser={ id:u.id, login:(u.login||"").toLowerCase() };
       if(gateUser.login===GATE_CHANNEL_LOGIN) return true; // the broadcaster always passes
+      if(GATE_EXCEPTION_LIST.indexOf(gateUser.login)!==-1) return true; // exception list passes without a subscription
       return gateHelix("/subscriptions/user?broadcaster_id="+GATE_BROADCASTER_ID+"&user_id="+encodeURIComponent(u.id), token)
         .then(function(r2){
           if(r2.status===200) return true;
