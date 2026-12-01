@@ -497,6 +497,19 @@
     border:1px solid var(--line); background:var(--panel-2); color:var(--text);
     border-radius:7px; padding:4px 6px; font-size:13.5px; font-family:inherit; min-height:2.25rem;
   }
+  /* ---------- OBS link （OBS連携） fields in the roll panel ---------- */
+  .obs-ctl{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; font-size:13px; margin-top:2px}
+  .obs-ctl label{display:inline-flex; align-items:center; gap:6px; min-height:2.25rem; color:var(--text)}
+  .obs-ctl input{
+    border:1px solid var(--line); background:var(--panel-2); color:var(--text);
+    border-radius:7px; padding:4px 8px; font-size:13.5px; font-family:inherit; min-height:2.25rem;
+  }
+  .obs-ctl input[type="number"]{width:6.5em}
+  .obs-ctl input[type="text"], .obs-ctl input[type="password"]{width:11em; max-width:60vw}
+  .obs-status{font-size:13px; color:var(--muted); margin:8px 0 0}
+  .obs-status span{font-weight:700; color:var(--text)}
+  .obs-status span.st-on{color:var(--ok)}
+  .obs-status span.st-err{color:var(--danger)}
   @media (max-width:560px){
     .settings-overlay{padding:12px 8px}
     .settings-panel{max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); border-radius:13px}
@@ -1414,6 +1427,17 @@
         <label><input type="checkbox" id="rollShowSubsChk" checked /> サブスク</label>
       </div>
       <p class="badge-note" style="margin-top:2px">OFFにした項目はロールに出ません。全部OFFのときは「ありがとうございました」だけが流れます。</p>
+      <p class="auth-subhead" style="margin-top:14px">🔗 OBS連携</p>
+      <div class="tts-rows" style="margin-top:4px">
+        <label><input type="checkbox" id="obsOnChk" /> OBSと連携する</label>
+      </div>
+      <div class="obs-ctl">
+        <label>ポート <input type="number" id="obsPortInput" min="1" max="65535" step="1" value="4455" /></label>
+        <label>パスワード <input type="password" id="obsPassInput" autocomplete="off" placeholder="任意" /></label>
+        <label>対象シーン名 <input type="text" id="obsSceneInput" value="エンドロール" /></label>
+      </div>
+      <p class="obs-status">接続状態：<span id="obsStatus">未接続</span></p>
+      <p class="badge-note" style="margin-top:2px">OBSの「ツール → WebSocketサーバー設定」でサーバーを有効にしてください。対象シーンに切り替わると自動でロールが始まり、別のシーンに切り替えると閉じます。</p>
       <div class="badge-actions">
         <button class="btn btn-primary" id="rollStartBtn" type="button">🎬 ロールを開始</button>
       </div>
@@ -1609,8 +1633,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.14";
+  var APP_VERSION="3.15";
   var CHANGELOG={
+    "3.15":{
+      features:["OBS連携を追加した。「🎬 ロール設定」の「🔗 OBS連携」をONにすると、OBSで対象シーン（初期値「エンドロール」）に切り替えたときにエンドロールが自動で始まり、別のシーンに切り替えると閉じる（OBS側で「ツール → WebSocketサーバー設定」の有効化が必要です）"],
+      fixes:[]
+    },
     "3.14":{
       features:["エンドロールの「🎬 ロール設定」に、「コメント数を表示」（デフォルトOFF）と「表示する項目」（コメント／ビッツ／サブギフト／サブスクを個別にON・OFF、デフォルト全部ON）を追加した"],
       fixes:[]
@@ -1846,6 +1874,13 @@
      of the four sections appear at all (default all ON; an OFF
      section is skipped exactly as if it had no data) */
   var rollCfg={ speed:"normal", showCounts:false, show:{ comments:true, bits:true, gifts:true, subs:true } };
+  /* OBS link settings, chosen in the 🔗 OBS連携 section of the
+     🎬 ロール設定 panel and persisted with the other UI settings:
+     on = watch OBS over obs-websocket (default OFF), port = the OBS
+     WebSocket server port (default 4455), password = its optional
+     server password ("" = no auth), scene = the program scene name
+     that starts the end roll (default 「エンドロール」) */
+  var obsCfg={ on:false, port:4455, password:"", scene:"エンドロール" };
   function readStoredSettings(){
     var candidates=[SETTINGS_KEY, SETTINGS_STABLE_KEY];
     try{
@@ -1884,6 +1919,7 @@
           userBg:Object.assign({}, userBgColors),
           sound:JSON.parse(JSON.stringify(soundCfg)),
           roll:{ speed:rollCfg.speed, showCounts:rollCfg.showCounts, show:Object.assign({}, rollCfg.show) },
+          obs:{ on:obsCfg.on, port:obsCfg.port, password:obsCfg.password, scene:obsCfg.scene },
           tts:{ on:ttsCfg.on, name:ttsCfg.name, vary:ttsCfg.vary, engine:ttsCfg.engine, vvSpeaker:ttsCfg.vvSpeaker, vvSpeakerName:ttsCfg.vvSpeakerName, volume:ttsCfg.volume }
         });
         try{ localStorage.setItem(SETTINGS_KEY, payload); }catch(e){}
@@ -2023,6 +2059,13 @@
           if(typeof s.roll.show[k]==="boolean") rollCfg.show[k]=s.roll.show[k];
         });
       }
+    }
+    if(s.obs && typeof s.obs==="object"){
+      if(typeof s.obs.on==="boolean") obsCfg.on=s.obs.on;
+      var oport=parseInt(s.obs.port,10);
+      if(!isNaN(oport) && oport>=1 && oport<=65535) obsCfg.port=oport;
+      if(typeof s.obs.password==="string") obsCfg.password=s.obs.password;
+      if(typeof s.obs.scene==="string" && s.obs.scene) obsCfg.scene=s.obs.scene;
     }
     if(s.tts && typeof s.tts==="object"){
       if(typeof s.tts.on==="boolean") ttsCfg.on=s.tts.on;
@@ -3967,6 +4010,166 @@
       saveSettings();
     });
   });
+
+  /* ---------- OBS link （OBS連携） ----------
+     Watches OBS through its built-in obs-websocket server (v5) at
+     ws://127.0.0.1:<port>. When the program scene becomes the target
+     scene, the end roll starts (same data / same display as the
+     manual 🎬 button); when the scene switches away, the roll
+     closes. A dropped connection is retried quietly every ~10s while
+     the link is ON. Handshake: Hello (op 0) -> Identify (op 1) ->
+     Identified (op 2), then one GetCurrentProgramScene request
+     (op 6/7) plus CurrentProgramSceneChanged events (op 5). */
+  var obsWs=null, obsGen=0, obsReconnectTimer=null;
+  function obsSetStatus(text, cls){
+    var el=$("obsStatus");
+    if(!el) return;
+    el.textContent=text;
+    el.className=cls||"";
+  }
+  function obsSha256B64(str){
+    var bytes=new TextEncoder().encode(str);
+    return crypto.subtle.digest("SHA-256", bytes).then(function(buf){
+      var u=new Uint8Array(buf), bin="";
+      for(var i=0;i<u.length;i++) bin+=String.fromCharCode(u[i]);
+      return btoa(bin);
+    });
+  }
+  function obsHandleScene(name){
+    if(typeof name!=="string") return;
+    var target=(obsCfg.scene||"").trim();
+    var scr=$("rollScreen");
+    var open=!!(scr && !scr.hidden);
+    if(target && name===target){
+      if(!open) startRoll(); // already playing: never restart it
+    } else if(open){
+      closeRoll();
+    }
+  }
+  function obsScheduleReconnect(gen){
+    if(!obsCfg.on || gen!==obsGen) return;
+    if(obsReconnectTimer) clearTimeout(obsReconnectTimer);
+    obsReconnectTimer=setTimeout(function(){
+      obsReconnectTimer=null;
+      if(obsCfg.on && gen===obsGen) obsConnect();
+    }, 10000);
+  }
+  function obsConnect(){
+    obsGen++;
+    var gen=obsGen;
+    if(obsReconnectTimer){ clearTimeout(obsReconnectTimer); obsReconnectTimer=null; }
+    if(obsWs){
+      var old=obsWs; obsWs=null;
+      try{ old.onmessage=null; old.onerror=null; old.onclose=null; old.close(); }catch(e){}
+    }
+    obsSetStatus("接続中", "");
+    var ws;
+    try{ ws=new WebSocket("ws://127.0.0.1:"+obsCfg.port); }
+    catch(e){
+      obsSetStatus("エラー", "st-err");
+      obsScheduleReconnect(gen);
+      return;
+    }
+    obsWs=ws;
+    var failed=false;
+    ws.onmessage=function(ev){
+      if(gen!==obsGen) return;
+      var msg;
+      try{ msg=JSON.parse(ev.data); }catch(e){ return; }
+      if(!msg || typeof msg.op!=="number") return;
+      var d=msg.d||{};
+      if(msg.op===0){
+        // Hello -> Identify; when the server demands auth, answer
+        // with base64(SHA256(base64(SHA256(password + salt)) + challenge))
+        var sendIdentify=function(authStr){
+          if(gen!==obsGen) return;
+          // eventSubscriptions: General(1) + Scenes(4) — the scene
+          // events (CurrentProgramSceneChanged) live in Scenes
+          var idd={ rpcVersion:1, eventSubscriptions:(1|4) };
+          if(authStr) idd.authentication=authStr;
+          try{ ws.send(JSON.stringify({ op:1, d:idd })); }catch(e){}
+        };
+        if(d.authentication && d.authentication.challenge && d.authentication.salt){
+          if(!(window.crypto && crypto.subtle && crypto.subtle.digest)){
+            obsSetStatus("エラー", "st-err");
+            try{ ws.close(); }catch(e){}
+            return;
+          }
+          obsSha256B64((obsCfg.password||"")+d.authentication.salt).then(function(secret){
+            return obsSha256B64(secret+d.authentication.challenge);
+          }).then(function(authStr){ sendIdentify(authStr); }, function(){
+            if(gen===obsGen) obsSetStatus("エラー", "st-err");
+          });
+        } else sendIdentify(null);
+      } else if(msg.op===2){
+        // Identified: check the current scene once
+        obsSetStatus("接続済み", "st-on");
+        try{ ws.send(JSON.stringify({ op:6, d:{ requestType:"GetCurrentProgramScene", requestId:"cv-get-scene" } })); }catch(e){}
+      } else if(msg.op===5){
+        if(d.eventType==="CurrentProgramSceneChanged" && d.eventData){
+          obsHandleScene(d.eventData.sceneName);
+        }
+      } else if(msg.op===7){
+        if(d.requestType==="GetCurrentProgramScene" && d.requestStatus && d.requestStatus.result && d.responseData){
+          obsHandleScene(d.responseData.currentProgramSceneName);
+        }
+      }
+    };
+    ws.onerror=function(){
+      if(gen!==obsGen) return;
+      failed=true;
+      obsSetStatus("エラー", "st-err");
+    };
+    ws.onclose=function(){
+      if(gen!==obsGen) return;
+      obsWs=null;
+      if(!failed) obsSetStatus("未接続", "");
+      obsScheduleReconnect(gen);
+    };
+  }
+  function obsDisconnect(){
+    obsGen++;
+    if(obsReconnectTimer){ clearTimeout(obsReconnectTimer); obsReconnectTimer=null; }
+    if(obsWs){
+      var w=obsWs; obsWs=null;
+      try{ w.onmessage=null; w.onerror=null; w.onclose=null; w.close(); }catch(e){}
+    }
+    obsSetStatus("未接続", "");
+  }
+  function obsApply(){
+    if(obsCfg.on) obsConnect();
+    else obsDisconnect();
+  }
+  var obsOnChk=$("obsOnChk"), obsPortInput=$("obsPortInput"),
+      obsPassInput=$("obsPassInput"), obsSceneInput=$("obsSceneInput");
+  if(obsOnChk) obsOnChk.checked=!!obsCfg.on;
+  if(obsPortInput) obsPortInput.value=String(obsCfg.port);
+  if(obsPassInput) obsPassInput.value=obsCfg.password||"";
+  if(obsSceneInput) obsSceneInput.value=obsCfg.scene||"エンドロール";
+  if(obsOnChk) obsOnChk.addEventListener("change", function(){
+    obsCfg.on=!!obsOnChk.checked;
+    saveSettings();
+    obsApply();
+  });
+  if(obsPortInput) obsPortInput.addEventListener("change", function(){
+    var p=parseInt(obsPortInput.value,10);
+    obsCfg.port=(!isNaN(p) && p>=1 && p<=65535) ? p : 4455;
+    obsPortInput.value=String(obsCfg.port);
+    saveSettings();
+    if(obsCfg.on) obsConnect();
+  });
+  if(obsPassInput) obsPassInput.addEventListener("change", function(){
+    obsCfg.password=obsPassInput.value||"";
+    saveSettings();
+    if(obsCfg.on) obsConnect();
+  });
+  if(obsSceneInput) obsSceneInput.addEventListener("change", function(){
+    // matched live against obsCfg.scene, so no reconnect is needed
+    obsCfg.scene=(obsSceneInput.value||"").trim() || "エンドロール";
+    obsSceneInput.value=obsCfg.scene;
+    saveSettings();
+  });
+  if(obsCfg.on) obsConnect();
 
   /* ---------- past comments (history) on connect ---------- */
   // Twitch IRC itself sends no history, so recent comments are fetched from
