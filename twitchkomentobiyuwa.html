@@ -1097,7 +1097,7 @@
   <button class="mini-btn" id="chattersBtn" type="button" title="チャット参加者を表示します。自分の配信では公式API（Helix）、それ以外はIRCで確認できた参加者を表示します">👥 参加者リスト</button>
   <button class="mini-btn" id="summaryBtn" type="button" title="直近の配信のまとめ（配信時間・コメント総数・最大同接・初コメ人数・コメント数トップ5・イベント件数）を表示します">📊 まとめ</button>
   <button class="mini-btn" id="rollBtn" type="button" title="その配信でコメント・ビッツ・サブギフト・サブスクをしてくれた人の名前を、映画のエンドロール風に全画面で流します（背景は透明から徐々に暗くなります。クリックで閉じます）">🎬 エンドロール</button>
-  <button class="mini-btn" id="rollCfgBtn" type="button" aria-expanded="false" aria-controls="rollBody" title="エンドロールのスクロール速度を設定します（設定は保存されます）">🎬 ロール設定</button>
+  <button class="mini-btn" id="rollCfgBtn" type="button" aria-expanded="false" aria-controls="rollBody" title="エンドロールの速度や表示する項目を設定します（設定は保存されます）">🎬 ロール設定</button>
   <button class="mini-btn" id="badgeCfgBtn" type="button" aria-expanded="false" aria-controls="badgeBody" title="表示するバッジの種類を選べます（選んだ内容は保存されます）">🏅 バッジ設定</button>
   <button class="mini-btn" id="soundCfgBtn" type="button" aria-expanded="false" aria-controls="soundBody" title="初コメ／今日初／サブスク／ギフト／ビッツ／引き換え／フォローなどのときに鳴る効果音の種類・音量・音源ファイルを設定します（設定は保存されます）">🔔 効果音設定</button>
   <button class="mini-btn" id="ttsCfgBtn" type="button" aria-expanded="false" aria-controls="ttsBody" title="新しいコメントをブラウザの音声で読み上げます（設定は保存されます）">🔊 読み上げ</button>
@@ -1402,6 +1402,18 @@
           <option value="fast">はやい</option>
         </select>
       </div>
+      <div class="tts-rows" style="margin-top:10px">
+        <label><input type="checkbox" id="rollShowCountsChk" /> コメント数を表示</label>
+      </div>
+      <p class="badge-note" style="margin-top:2px">ONにすると、コメントしてくれた人の名前の横にコメント件数を小さく表示します。</p>
+      <p class="auth-subhead" style="margin-top:12px">表示する項目</p>
+      <div class="badge-checks" style="margin-top:4px">
+        <label><input type="checkbox" id="rollShowCommentsChk" checked /> コメントしてくれた皆さま</label>
+        <label><input type="checkbox" id="rollShowBitsChk" checked /> ビッツ</label>
+        <label><input type="checkbox" id="rollShowGiftsChk" checked /> サブギフト</label>
+        <label><input type="checkbox" id="rollShowSubsChk" checked /> サブスク</label>
+      </div>
+      <p class="badge-note" style="margin-top:2px">OFFにした項目はロールに出ません。全部OFFのときは「ありがとうございました」だけが流れます。</p>
       <div class="badge-actions">
         <button class="btn btn-primary" id="rollStartBtn" type="button">🎬 ロールを開始</button>
       </div>
@@ -1597,8 +1609,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.13";
+  var APP_VERSION="3.14";
   var CHANGELOG={
+    "3.14":{
+      features:["エンドロールの「🎬 ロール設定」に、「コメント数を表示」（デフォルトOFF）と「表示する項目」（コメント／ビッツ／サブギフト／サブスクを個別にON・OFF、デフォルト全部ON）を追加した"],
+      fixes:[]
+    },
     "3.13":{
       features:["エンドロールを追加した。ツールバーの「🎬 エンドロール」を押すと、その配信でコメント・ビッツ・サブギフト・サブスクをしてくれた人の名前が映画のエンドロール風に流れる（背景は透明から徐々に暗くなり、クリックで閉じる）。名前リストは配信のまとめと一緒に保存されるので、配信後でも再生できる。速度は「🎬 ロール設定」で3段階から選べる"],
       fixes:[]
@@ -1823,9 +1839,13 @@
   var SETTINGS_STABLE_KEY="twitchViewerSettings";
   var SETTINGS_VERSION=3;
   var settingsSaveTimer=null;
-  /* end-roll scroll speed ("slow" | "normal" | "fast"), chosen in the
-     🎬 ロール設定 panel and persisted with the other UI settings */
-  var rollCfg={ speed:"normal" };
+  /* end-roll settings, chosen in the 🎬 ロール設定 panel and persisted
+     with the other UI settings: speed = scroll speed ("slow" |
+     "normal" | "fast"), showCounts = append each commenter's comment
+     count beside their name (default OFF: names only), show = which
+     of the four sections appear at all (default all ON; an OFF
+     section is skipped exactly as if it had no data) */
+  var rollCfg={ speed:"normal", showCounts:false, show:{ comments:true, bits:true, gifts:true, subs:true } };
   function readStoredSettings(){
     var candidates=[SETTINGS_KEY, SETTINGS_STABLE_KEY];
     try{
@@ -1863,7 +1883,7 @@
           statHidden:Object.assign({}, statHidden),
           userBg:Object.assign({}, userBgColors),
           sound:JSON.parse(JSON.stringify(soundCfg)),
-          roll:{ speed:rollCfg.speed },
+          roll:{ speed:rollCfg.speed, showCounts:rollCfg.showCounts, show:Object.assign({}, rollCfg.show) },
           tts:{ on:ttsCfg.on, name:ttsCfg.name, vary:ttsCfg.vary, engine:ttsCfg.engine, vvSpeaker:ttsCfg.vvSpeaker, vvSpeakerName:ttsCfg.vvSpeakerName, volume:ttsCfg.volume }
         });
         try{ localStorage.setItem(SETTINGS_KEY, payload); }catch(e){}
@@ -1991,10 +2011,18 @@
         }
       });
     }
-    if(s.roll && typeof s.roll==="object" && ["slow","normal","fast"].indexOf(s.roll.speed)!==-1){
-      rollCfg.speed=s.roll.speed;
-      var rsel=g("rollSpeedSel");
-      if(rsel) rsel.value=s.roll.speed;
+    if(s.roll && typeof s.roll==="object"){
+      if(["slow","normal","fast"].indexOf(s.roll.speed)!==-1){
+        rollCfg.speed=s.roll.speed;
+        var rsel=g("rollSpeedSel");
+        if(rsel) rsel.value=s.roll.speed;
+      }
+      if(typeof s.roll.showCounts==="boolean") rollCfg.showCounts=s.roll.showCounts;
+      if(s.roll.show && typeof s.roll.show==="object"){
+        ["comments","bits","gifts","subs"].forEach(function(k){
+          if(typeof s.roll.show[k]==="boolean") rollCfg.show[k]=s.roll.show[k];
+        });
+      }
     }
     if(s.tts && typeof s.tts==="object"){
       if(typeof s.tts.on==="boolean") ttsCfg.on=s.tts.on;
@@ -3780,20 +3808,41 @@
     if(!comments.length && !bits.length && !gifts.length && !subs.length) return null;
     return { comments:comments, bits:bits, gifts:gifts, subs:subs };
   }
+  // apply the 表示する項目 toggles: an OFF section's list is emptied,
+  // so the section is skipped exactly as if it had no data. Returns
+  // null when nothing enabled has any names left.
+  function rollFilterShow(d){
+    if(!d) return null;
+    var sh=rollCfg.show;
+    var out={
+      comments: sh.comments ? (d.comments||[]) : [],
+      bits: sh.bits ? (d.bits||[]) : [],
+      gifts: sh.gifts ? (d.gifts||[]) : [],
+      subs: sh.subs ? (d.subs||[]) : []
+    };
+    if(!out.comments.length && !out.bits.length && !out.gifts.length && !out.subs.length) return null;
+    return out;
+  }
   // the lists to roll: the current session's when it has any data,
   // otherwise the latest saved summary's lists for this channel
   function rollDataNow(){
     if(sumCur){
       var d=rollListsFromAcc(sumCur);
-      if(d) return d;
+      if(d){ var f=rollFilterShow(d); if(f) return f; }
     }
     var rec=latestSummary();
     if(rec && rec.roll){
       var r=rec.roll;
       var ok=function(a){ return Array.isArray(a); };
       if(ok(r.comments) && ok(r.bits) && ok(r.gifts) && ok(r.subs) &&
-         (r.comments.length || r.bits.length || r.gifts.length || r.subs.length)) return r;
+         (r.comments.length || r.bits.length || r.gifts.length || r.subs.length)){
+        var f2=rollFilterShow(r); if(f2) return f2;
+      }
     }
+    // every section switched OFF: the roll is the thanks line alone,
+    // even when there is no data at all
+    var sh=rollCfg.show;
+    if(!sh.comments && !sh.bits && !sh.gifts && !sh.subs) return { comments:[], bits:[], gifts:[], subs:[] };
     return null;
   }
   function buildRollContent(data){
@@ -3816,7 +3865,9 @@
       });
       content.appendChild(sec);
     }
-    section("コメントしてくれた皆さま", data.comments, { cls:"roll-cnt", fmt:function(it){ return "（"+(it.c||0).toLocaleString("ja-JP")+"件）"; } });
+    // comment counts ride along only when コメント数を表示 is ON
+    // (default OFF: names only); the .roll-cnt style keeps them small
+    section("コメントしてくれた皆さま", data.comments, rollCfg.showCounts ? { cls:"roll-cnt", fmt:function(it){ return "（"+(it.c||0).toLocaleString("ja-JP")+"件）"; } } : null);
     section("ビッツ", data.bits, { cls:"roll-num", fmt:function(it){ return " "+(it.b||0).toLocaleString("ja-JP")+" Bits"; } });
     section("サブギフト", data.gifts, { cls:"roll-num", fmt:function(it){ return " "+(it.g||0).toLocaleString("ja-JP")+"個"; } });
     section("サブスク", data.subs, null);
@@ -3899,6 +3950,23 @@
       }
     });
   }
+  var rollShowCountsChk=$("rollShowCountsChk");
+  if(rollShowCountsChk){
+    rollShowCountsChk.checked=!!rollCfg.showCounts;
+    rollShowCountsChk.addEventListener("change", function(){
+      rollCfg.showCounts=!!rollShowCountsChk.checked;
+      saveSettings();
+    });
+  }
+  [["rollShowCommentsChk","comments"],["rollShowBitsChk","bits"],["rollShowGiftsChk","gifts"],["rollShowSubsChk","subs"]].forEach(function(pair){
+    var chk=$(pair[0]);
+    if(!chk) return;
+    chk.checked=rollCfg.show[pair[1]]!==false;
+    chk.addEventListener("change", function(){
+      rollCfg.show[pair[1]]=!!chk.checked;
+      saveSettings();
+    });
+  });
 
   /* ---------- past comments (history) on connect ---------- */
   // Twitch IRC itself sends no history, so recent comments are fetched from
