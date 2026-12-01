@@ -89,6 +89,11 @@
   .brand{display:flex; align-items:center; gap:9px; margin-right:2px}
   .brand svg{flex:none}
   .brand h1{font-size:17px; margin:0; letter-spacing:.01em; white-space:nowrap}
+  /* small always-visible version tag next to the title (and a matching
+     one on the gate screen), so the WEB build can be identified at a
+     glance; the text is set from APP_VERSION in the script */
+  .version-tag{font-size:11px; font-weight:700; color:var(--muted); white-space:nowrap; letter-spacing:.02em}
+  .gate-version{font-size:11px; color:var(--muted); margin:14px 0 0; letter-spacing:.02em}
   .connect{display:flex; gap:8px; flex:1 1 340px; min-width:0}
   .channel-wrap{
     display:flex; align-items:center; flex:1; min-width:0;
@@ -877,6 +882,7 @@
       </div>
       <p class="gate-err" id="gateBlockedMsg" role="status" aria-live="polite"></p>
     </div>
+    <p class="gate-version" id="gateVersionLabel">WEB版 v3.4</p>
   </div>
 </div>
 
@@ -884,6 +890,7 @@
   <div class="brand">
     <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="#9146ff" d="M4.3 1.5 1.8 6.1v15.4h6.1v2.5h2.9l2.4-2.5h3.9L21.9 17V1.5H4.3zm15.6 14.3-2.8 2.9h-5.2l-2.2 2.2v-2.2H5.6V3.9h14.3v11.9zM17 7.1h-1.9v5.4H17V7.1zm-5.1 0H10v5.4h1.9V7.1z"/></svg>
     <h1>Twitchコメントビューワー</h1>
+    <span class="version-tag" id="versionLabel">WEB版 v3.4</span>
   </div>
   <div class="connect">
     <div class="channel-wrap">
@@ -1394,7 +1401,7 @@
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
   <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「⇄ 左右入れ替え」で左右を入れ替えられます。選んだ並びは保存されます）。2つの間の仕切りはドラッグで動かせて幅の比率を変えられ、比率も保存されます。初期比率は配信画面が16:9に収まる幅（画面が小さいときはコメント欄の幅を優先）で、仕切りをダブルクリックすると初期比率に戻ります。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
   <span>ツールバーの「🔊 読み上げ」をONにすると、新しく届いたコメントを音声で読み上げます。過去コメントや入退室・引き換えなどのイベント行は読みません。長いコメントは切り詰め、読み上げが溜まったら古いものから捨てます。「リスナーごとに声を変える」をONにすると、名前から決まる声で読み分け、同じ人はいつも同じ声になります。読み上げ方法は「ブラウザの声」と「VOICEVOX」から選べます。VOICEVOXを選ぶと、PCで起動している無料のVOICEVOXの声（ずんだもん等）で読み上げます（声のデータはVOICEVOX側のものを使い、このページには含まれません）。話者は読み上げ設定の「話者リストを取得」から選べ、初期値は、あれば ずんだもん（ノーマル）です。ブラウザ版でVOICEVOXにつなぐには、初回だけVOICEVOX側の許可設定が必要です：VOICEVOXを起動したままブラウザで http://127.0.0.1:50021/setting を開き、「Allow Origin」にこのページのアドレス（https://kiuyoshida.github.io）を入れて、CORS Policy Modeは localapps のまま、VOICEVOXを再起動してください。そのあと「話者リストを取得」を押すと話者が選べます（読み上げ設定内の「つながらないときは」にも同じ手順があります）</span>
-  <span>ブラウザ版 v3.3（WEB公開版）</span>
+  <span id="footerVersion">ブラウザ版 v3.4（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1424,8 +1431,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.3";
+  var APP_VERSION="3.4";
   var CHANGELOG={
+    "3.4":{
+      features:["WEB版のバージョンを、タイトル横とログイン画面に小さく表示するようにした"],
+      fixes:[]
+    },
     "3.3":{
       features:["読み上げの音量を変えられるようにした","配信＋コメントのときは、集中表示でも配信画面が残るようにした"],
       fixes:["引き換え表示のための権限追加（再認証）で、許可後に「localhostに接続できません」の画面になって進めなくなっていたのを直した（「① 許可ページを開く」から許可すると、このページに直接戻って自動で再接続します）","新しい配信では前回のコメントが混ざらないようにした","Chromeのパスワード保存ポップアップが出ないようにした"]
@@ -1471,6 +1482,13 @@
       fixes:[]
     }
   };
+  // keep every visible version label in sync with APP_VERSION, so the
+  // number shown on the page can never drift from the real build
+  (function(){
+    var tag=$("versionLabel"); if(tag) tag.textContent="WEB版 v"+APP_VERSION;
+    var gateTag=$("gateVersionLabel"); if(gateTag) gateTag.textContent="WEB版 v"+APP_VERSION;
+    var footTag=$("footerVersion"); if(footTag) footTag.textContent="ブラウザ版 v"+APP_VERSION+"（WEB公開版）";
+  })();
   var SEEN_VERSION_KEY="twitchViewerSeenVersion.v1";
   // Snapshot, taken before anything in this script writes to
   // localStorage: did this browser already hold data from a previous
