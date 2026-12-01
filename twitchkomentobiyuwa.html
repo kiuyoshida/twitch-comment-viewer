@@ -1168,7 +1168,8 @@
       <span class="stat" title="直近10分間にコメントした人数（同じ人は1人として数えます。過去コメント分も時刻が10分以内なら含みます）">10分アクティブ <b id="activeCount" class="stat-num" data-stat="active" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
       <span class="stat">コメント <b id="msgCount" class="stat-num" data-stat="msgs" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0</b></span>
       <span class="stat" title="今の配信が始まってからの時間です（配信の開始時刻から計算します。開始時刻は約30秒ごとに取り直すので、接続したあとに配信が始まっても反映されます。オフラインのときは「—」になります）">配信時間 <b id="streamElapsed" class="stat-num" data-stat="stream" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">—</b></span>
-      <span class="stat" title="直近10分以内に入室または退室した人数（同じ人が10分の間に何度入退室しても1人として数えます。接続した時点で既にいた人は数えません）">10分入退室 <b id="move10Count" class="stat-num" data-stat="move10" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
+      <span class="stat" title="直近10分以内に入室した人数（同じ人が10分の間に何度入室しても1人として数えます。接続した時点で既にいた人は数えません）">10分入室 <b id="join10Count" class="stat-num" data-stat="join10" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
+      <span class="stat" title="直近10分以内に退室した人数（同じ人が10分の間に何度退室しても1人として数えます）">10分退室 <b id="part10Count" class="stat-num" data-stat="part10" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
       <span class="stat" title="今の配信が始まってから入室した人数の合計（1人につき、この配信では1回だけ数えます。何度入り直しても増えません。新しい配信が始まると0から。同じ配信の途中なら、再読み込みしても続きます）">この配信の入室 <b id="streamJoinCount" class="stat-num" data-stat="streamJoin" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
     </div>
   </div>
@@ -1547,7 +1548,7 @@
       <p>名前をタップすると、その人のユーザーカード（この配信でのコメント一覧・累計回数・今日初／初コメかどうか・入室中なら滞在時間）が開きます。カードには「通算の記録」もあり、これまでの滞在時間の合計・通算コメント数・ビッツの合計・サブスクの累計月数など、その人の細かい情報が見られます（記録はこのブラウザに保存され、配信が変わっても消えません）。カードの中から、その人のコメントを色枠で目立たせることもできます。<br />
       自分のチャンネル名を含むコメント（メンション）は黄色くハイライトされます。</p>
       <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、数字バーの位置は「数字バーの位置」で変えられます。</p>
-      <p>接続すると過去のコメントも最大30件まで遡って表示します（その配信が始まってからのサブスク・サブギフト・ビッツ・連続視聴・チャンネルポイント引き換えなどのイベントも、コメントと時系列で一緒に表示します。配信開始より前の分は表示しません）。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数、直近10分間に入室・退室した人数（10分入退室）、今の配信が始まってから入室した人数の合計（この配信の入室。1人につき1回だけ数えます）も表示します。</p>
+      <p>接続すると過去のコメントも最大30件まで遡って表示します（その配信が始まってからのサブスク・サブギフト・ビッツ・連続視聴・チャンネルポイント引き換えなどのイベントも、コメントと時系列で一緒に表示します。配信開始より前の分は表示しません）。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数、直近10分間に入室した人数（10分入室）と退室した人数（10分退室）、今の配信が始まってから入室した人数の合計（この配信の入室。1人につき1回だけ数えます）も表示します。</p>
       <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。配信が始まったとき・終わったときも行が出ます（接続した時点で既に配信中なら、その開始時刻の行が出ます。ビューワーを切断しただけでは終了の行は出ません）。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
       <p>入退室だけ見たいときは「入退室を開く」で、画面右のパネルに出せます（ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます）。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・配信時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
       <p>ツールバーの「🖥 配信＋コメント」を押すと、配信画面（Twitchのプレイヤー）をコメントの横に並べて、本来のTwitchの配信画面のような形で見られます（左が配信画面・右がコメント）。「配信画面の位置」で、配信画面を左・右・上・下のどこに置くか選べます。もう一度「🖥 配信＋コメント」を押すと、元のコメントだけの形に戻ります。選んだ並びは保存され、次回開いたときもそのままです。配信画面とコメントの間にある仕切りはドラッグで動かせて、大きさの比率を好きに変えられます（比率も保存されます）。初期状態では、配信画面が16:9に収まる比率になっていて、コメント欄は残りの幅いっぱいに広がります（画面が小さいときは、コメント欄の最低幅を優先します）。仕切りをダブルクリックすると、その初期比率に戻ります。画面が狭いときは、配信画面とコメントが上下に並びます（左／上を選ぶと配信画面が上、右／下を選ぶと下になります）。</p>
@@ -1711,8 +1712,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.21";
+  var APP_VERSION="3.22";
   var CHANGELOG={
+    "3.22":{
+      features:["数字バーの「10分入退室」を「10分入室」と「10分退室」に分けた。それぞれ直近10分以内に入室／退室した人数（同じ人は1人として数えます）で、入室も退室もした人は両方に数えます。どちらも他の数字と同じくクリックで隠せます（「10分入退室」を隠していた場合は、両方とも隠れた状態で始まります）"],
+      fixes:[]
+    },
     "3.21":{
       features:["数字バーに「10分入退室」と「この配信の入室」を追加した。「10分入退室」は直近10分以内に入室または退室した人数（同じ人は1人として数えます）、「この配信の入室」は今の配信が始まってから入室した人数の合計（1人につき1回だけ。新しい配信が始まると0からで、同じ配信の途中なら再読み込みしても続きます）。どちらも他の数字と同じくクリックで隠せます","最後に接続していたチャンネルと接続状態を保存するようにした。前回閉じたときに接続中だった場合は、次に開いてサブスク確認が済むと自動で再接続します（切断して閉じた場合はチャンネル名だけ復元）。配信の位置・仕切りの大きさ・列の並びや幅・数字バーの位置などの配置も、終了時に保存されて次回そのまま復元されます"],
       fixes:[]
@@ -1860,7 +1865,8 @@
   var userBgColors={}; // login(lower) -> CSS background colour for that listener's comment rows (picked from the palette in the user card; persisted with the UI settings)
   var pending=[]; // paused queue
   var activeUsers={}; // login(lower) -> last comment timestamp (ms), for 10-min active count
-  var move10Users={}; // login(lower) -> last JOIN/PART timestamp (ms) actually observed after connecting, for the 10-min join/part count (same person counted once)
+  var join10Users={}; // login(lower) -> last JOIN timestamp (ms) actually observed after connecting, for the 10-min join count (same person counted once)
+  var part10Users={}; // login(lower) -> last PART timestamp (ms) actually observed after connecting, for the 10-min part count (same person counted once)
   /* this stream's joins: people who JOINed during the current
      stream session, one count per person per stream (rejoining
      never adds). Persisted per channel together with the stream's
@@ -2254,6 +2260,14 @@
     }
     if(s.statHidden && typeof s.statHidden==="object"){
       for(var sk in s.statHidden){ if(typeof s.statHidden[sk]==="boolean") statHidden[sk]=s.statHidden[sk]; }
+      // v3.22 split the old "move10"（10分入退室） number into
+      // "join10"（10分入室） and "part10"（10分退室）: if the old
+      // number was hidden, both new numbers start hidden too.
+      if("move10" in statHidden){
+        if(!("join10" in statHidden)) statHidden.join10=statHidden.move10;
+        if(!("part10" in statHidden)) statHidden.part10=statHidden.move10;
+        delete statHidden.move10;
+      }
     }
     if(s.userBg && typeof s.userBg==="object"){
       for(var uk in s.userBg){
@@ -3247,22 +3261,33 @@
     if(!activeUsers[key] || activeUsers[key]<tsMs) activeUsers[key]=tsMs;
     updateActiveCount();
   }
-  /* ---------- 10-min join/part count + this stream's joins ---------- */
-  // move10Users holds the last JOIN/PART time per person actually
-  // observed after connecting; entries older than 10 minutes fall
-  // out on the periodic refresh, so the number decays on its own.
-  function updateMove10Count(){
-    var cutoff=Date.now()-10*60*1000, c=0, k;
-    for(k in move10Users){
-      if(move10Users[k]>=cutoff) c++; else delete move10Users[k];
+  /* ---------- 10-min join / part counts + this stream's joins ---------- */
+  // join10Users / part10Users hold the last JOIN / PART time per
+  // person actually observed after connecting, counted separately;
+  // entries older than 10 minutes fall out on the periodic refresh,
+  // so each number decays on its own. A person who both joined and
+  // parted within 10 minutes counts in both numbers.
+  function updateJoinPart10Count(){
+    var cutoff=Date.now()-10*60*1000, cj=0, cp=0, k;
+    for(k in join10Users){
+      if(join10Users[k]>=cutoff) cj++; else delete join10Users[k];
     }
-    setStat("move10", c+"人");
+    for(k in part10Users){
+      if(part10Users[k]>=cutoff) cp++; else delete part10Users[k];
+    }
+    setStat("join10", cj+"人");
+    setStat("part10", cp+"人");
   }
-  setInterval(updateMove10Count, 15000);
-  function trackMove10(loginKey){
+  setInterval(updateJoinPart10Count, 15000);
+  function trackJoin10(loginKey){
     if(!loginKey) return;
-    move10Users[loginKey]=Date.now();
-    updateMove10Count();
+    join10Users[loginKey]=Date.now();
+    updateJoinPart10Count();
+  }
+  function trackPart10(loginKey){
+    if(!loginKey) return;
+    part10Users[loginKey]=Date.now();
+    updateJoinPart10Count();
   }
   // highlight (or un-highlight) the picked user's comments everywhere
   function applyPick(){
@@ -4919,7 +4944,7 @@
   function connect(){
     var ch=parseChannel(channelInput.value);
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
-    if(channel && channel!==ch){ ltBankAll(Date.now()); activeUsers={}; move10Users={}; sjPending={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; sumCur=null; ownRoomId=""; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); updateMove10Count(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
+    if(channel && channel!==ch){ ltBankAll(Date.now()); activeUsers={}; join10Users={}; part10Users={}; sjPending={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; sumCur=null; ownRoomId=""; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); updateJoinPart10Count(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
     renderStreamJoin();
     syncStreamEmbed(); // point the stream pane (if shown) at this channel
@@ -5197,7 +5222,7 @@
         if(jk && !joinedAt[jk]) joinedAt[jk]=Date.now();
         if(jk && !ircPresent[jk]) ircPresent[jk]=Date.now();
         if(jk) ltTouch(jk, Date.now());
-        if(jk){ trackMove10(jk); trackStreamJoin(jk); }
+        if(jk){ trackJoin10(jk); trackStreamJoin(jk); }
         var jdisp=displayNameFor(jk)||jn;
         // name not known yet (never commented): fetch it in the
         // background; the rows relabel themselves when it arrives
@@ -5213,7 +5238,7 @@
         // the stay is over: bank it into the lifetime totals
         if(pk && joinedAt[pk]) ltBankStay(pk, Date.now()-joinedAt[pk]);
         if(pk){ delete joinedAt[pk]; delete ircPresent[pk]; }
-        if(pk) trackMove10(pk);
+        if(pk) trackPart10(pk);
         var pdisp=displayNameFor(pk)||pn;
         if(pk && !displayNameFor(pk)) ensureDisplayName(pk);
         var prest=" さんが退室しました"+(stayed ? "（滞在時間: "+stayed+"）" : "");
