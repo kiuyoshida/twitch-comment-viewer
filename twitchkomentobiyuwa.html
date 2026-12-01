@@ -460,7 +460,8 @@
   /* Full-screen movie-style credits. The layer itself starts fully
      transparent (the viewer shows through); #rollBg is a black layer
      whose opacity is driven by the scroll progress in JS (0 at the
-     start, 0.85 by 70% of the scroll, then held). White text with a
+     start, fully black (opacity 1) by 70% of the scroll, then held).
+     White text with a
      strong shadow stays readable while the background is still clear. */
   #rollScreen{position:fixed; inset:0; z-index:150; cursor:pointer}
   #rollScreen[hidden]{display:none !important}
@@ -1676,8 +1677,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.16";
+  var APP_VERSION="3.17";
   var CHANGELOG={
+    "3.17":{
+      features:["エンドロールの暗転を、最後は100%の黒さ（真っ黒）になるようにした（暗くなり始めるタイミングと進み方は今まで通りで、スクロールの約70%で最大に到達し、その後は維持される）"],
+      fixes:[]
+    },
     "3.16":{
       features:["エンドロールの「🎬 ロール設定」に、「1行に表示する人数」（1〜3人、名前だけの項目が対象）、自由に変えられる「最後の文章」、「配信の情報も表示」（総コメント数・最大同接・初コメ人数・配信時間・イベント件数を個別にON・OFF、初期値は全部OFF）を追加した"],
       fixes:[]
@@ -3888,7 +3893,7 @@
      uses) scroll up from the bottom, and the last line
      「ありがとうございました」 stops centred on screen. The layer
      starts fully transparent and darkens as the scroll progresses —
-     fully dark (85% black) at 70% of the scroll, then held. A click
+     fully dark (100% black) at 70% of the scroll, then held. A click
      closes it. When the current session has no data, the latest saved
      summary's lists are used instead (they are saved with the summary
      per channel, so the roll survives the stream ending and restarts).
@@ -4097,14 +4102,14 @@
     var speed=ROLL_SPEEDS[rollCfg.speed] || ROLL_SPEEDS.normal;
     var dur=travel>0 ? (travel/speed)*1000 : 0;
     content.style.transform="translateY("+startY+"px)";
-    if(dur<=0){ bg.style.opacity="0.85"; return; }
+    if(dur<=0){ bg.style.opacity="1"; return; }
     var t0=null;
     function step(ts){
       if(t0===null) t0=ts;
       var p=(ts-t0)/dur; if(p>1) p=1;
       content.style.transform="translateY("+(startY-travel*p)+"px)";
-      // darken with the scroll: 85% black by 70% progress, then hold
-      bg.style.opacity=String(0.85*Math.min(1, p/0.7));
+      // darken with the scroll: 100% black by 70% progress, then hold
+      bg.style.opacity=String(Math.min(1, p/0.7));
       if(p<1) rollRaf=requestAnimationFrame(step);
       else rollRaf=null;
     }
