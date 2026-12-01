@@ -474,6 +474,13 @@
   .roll-sec{margin:0 0 72px}
   .roll-head{font-size:clamp(22px,4.5vw,32px); font-weight:800; margin:0 0 26px; letter-spacing:.04em}
   .roll-name{font-size:clamp(18px,3.4vw,25px); line-height:1.5; margin:0 0 14px; font-weight:600; word-break:break-word}
+  /* several names on one line (「1行に表示する人数」 2-3): the names
+     sit side by side, centred, and wrap within the row when long */
+  .roll-names-row{display:flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:.3em 1.8em}
+  .roll-names-row .roll-person{max-width:100%}
+  /* stream-info lines （配信の情報も表示） just before the thanks line */
+  .roll-stats{margin-bottom:56px}
+  .roll-stat{font-size:clamp(17px,3vw,23px); line-height:1.5; margin:0 0 10px; font-weight:700}
   .roll-name .roll-num{font-size:.78em; font-weight:700; opacity:.85; white-space:nowrap}
   .roll-name .roll-cnt{font-size:.62em; font-weight:400; opacity:.7; white-space:nowrap}
   .roll-thanks{
@@ -496,6 +503,12 @@
   .roll-speed-row select{
     border:1px solid var(--line); background:var(--panel-2); color:var(--text);
     border-radius:7px; padding:4px 6px; font-size:13.5px; font-family:inherit; min-height:2.25rem;
+  }
+  /* free-text row in the roll panel (「最後の文章」) */
+  .roll-text-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13.5px; font-weight:700; color:var(--text)}
+  .roll-text-row input{
+    flex:1 1 220px; min-width:0; border:1px solid var(--line); background:var(--panel-2); color:var(--text);
+    border-radius:7px; padding:6px 9px; font-size:14px; font-family:inherit; min-height:2.25rem;
   }
   /* ---------- OBS link （OBS連携） fields in the roll panel ---------- */
   .obs-ctl{display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; font-size:13px; margin-top:2px}
@@ -1419,6 +1432,20 @@
         <label><input type="checkbox" id="rollShowCountsChk" /> コメント数を表示</label>
       </div>
       <p class="badge-note" style="margin-top:2px">ONにすると、コメントしてくれた人の名前の横にコメント件数を小さく表示します。</p>
+      <div class="roll-speed-row" style="margin-top:10px">
+        <label for="rollPerRowSel">1行に表示する人数</label>
+        <select id="rollPerRowSel">
+          <option value="1" selected>1人</option>
+          <option value="2">2人</option>
+          <option value="3">3人</option>
+        </select>
+      </div>
+      <p class="badge-note" style="margin-top:2px">名前だけの項目（コメント・サブスク）が対象です。ビッツとサブギフトは今まで通り1人1行です。</p>
+      <div class="roll-text-row" style="margin-top:10px">
+        <label for="rollThanksInput">最後の文章</label>
+        <input type="text" id="rollThanksInput" placeholder="ありがとうございました" />
+      </div>
+      <p class="badge-note" style="margin-top:2px">ロールの最後に出る文章です。空欄なら「ありがとうございました」になります。</p>
       <p class="auth-subhead" style="margin-top:12px">表示する項目</p>
       <div class="badge-checks" style="margin-top:4px">
         <label><input type="checkbox" id="rollShowCommentsChk" checked /> コメントしてくれた皆さま</label>
@@ -1426,7 +1453,23 @@
         <label><input type="checkbox" id="rollShowGiftsChk" checked /> サブギフト</label>
         <label><input type="checkbox" id="rollShowSubsChk" checked /> サブスク</label>
       </div>
-      <p class="badge-note" style="margin-top:2px">OFFにした項目はロールに出ません。全部OFFのときは「ありがとうございました」だけが流れます。</p>
+      <p class="badge-note" style="margin-top:2px">OFFにした項目はロールに出ません。全部OFFのときは最後の文章だけが流れます。</p>
+      <p class="auth-subhead" style="margin-top:14px">配信の情報も表示</p>
+      <div class="badge-checks" style="margin-top:4px">
+        <label><input type="checkbox" id="rollStatCommentsChk" /> 総コメント数</label>
+        <label><input type="checkbox" id="rollStatViewersChk" /> 最大同接</label>
+        <label><input type="checkbox" id="rollStatFirstChk" /> 初コメ人数</label>
+        <label><input type="checkbox" id="rollStatDurationChk" /> 配信時間</label>
+      </div>
+      <p class="auth-subhead" style="margin-top:10px">イベント件数</p>
+      <div class="badge-checks" style="margin-top:4px">
+        <label><input type="checkbox" id="rollStatEvSubsChk" /> サブスク</label>
+        <label><input type="checkbox" id="rollStatEvGiftsChk" /> サブギフト</label>
+        <label><input type="checkbox" id="rollStatEvBitsChk" /> ビッツ</label>
+        <label><input type="checkbox" id="rollStatEvRedeemsChk" /> 引き換え</label>
+        <label><input type="checkbox" id="rollStatEvFollowsChk" /> フォロー</label>
+      </div>
+      <p class="badge-note" style="margin-top:2px">ONにした情報が、最後の文章の直前に短い行で出ます。初期値は全部OFFで、データの無い項目は出ません。</p>
       <p class="auth-subhead" style="margin-top:14px">🔗 OBS連携</p>
       <div class="tts-rows" style="margin-top:4px">
         <label><input type="checkbox" id="obsOnChk" /> OBSと連携する</label>
@@ -1633,8 +1676,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.15";
+  var APP_VERSION="3.16";
   var CHANGELOG={
+    "3.16":{
+      features:["エンドロールの「🎬 ロール設定」に、「1行に表示する人数」（1〜3人、名前だけの項目が対象）、自由に変えられる「最後の文章」、「配信の情報も表示」（総コメント数・最大同接・初コメ人数・配信時間・イベント件数を個別にON・OFF、初期値は全部OFF）を追加した"],
+      fixes:[]
+    },
     "3.15":{
       features:["OBS連携を追加した。「🎬 ロール設定」の「🔗 OBS連携」をONにすると、OBSで対象シーン（初期値「エンドロール」）に切り替えたときにエンドロールが自動で始まり、別のシーンに切り替えると閉じる（OBS側で「ツール → WebSocketサーバー設定」の有効化が必要です）"],
       fixes:[]
@@ -1872,8 +1919,16 @@
      "normal" | "fast"), showCounts = append each commenter's comment
      count beside their name (default OFF: names only), show = which
      of the four sections appear at all (default all ON; an OFF
-     section is skipped exactly as if it had no data) */
-  var rollCfg={ speed:"normal", showCounts:false, show:{ comments:true, bits:true, gifts:true, subs:true } };
+     section is skipped exactly as if it had no data), perRow = how
+     many names share one line in the name-only sections (comments /
+     subs; 1-3, default 1 — bits and gifts keep one person per line),
+     thanks = the closing line's text ("" = the default
+     「ありがとうございました」), stats = which stream-info lines
+     appear just before the closing line (default all OFF) */
+  var rollCfg={ speed:"normal", showCounts:false, show:{ comments:true, bits:true, gifts:true, subs:true },
+    perRow:1, thanks:"",
+    stats:{ comments:false, viewers:false, first:false, duration:false,
+      evSubs:false, evGifts:false, evBits:false, evRedeems:false, evFollows:false } };
   /* OBS link settings, chosen in the 🔗 OBS連携 section of the
      🎬 ロール設定 panel and persisted with the other UI settings:
      on = watch OBS over obs-websocket (default OFF), port = the OBS
@@ -1918,7 +1973,8 @@
           statHidden:Object.assign({}, statHidden),
           userBg:Object.assign({}, userBgColors),
           sound:JSON.parse(JSON.stringify(soundCfg)),
-          roll:{ speed:rollCfg.speed, showCounts:rollCfg.showCounts, show:Object.assign({}, rollCfg.show) },
+          roll:{ speed:rollCfg.speed, showCounts:rollCfg.showCounts, show:Object.assign({}, rollCfg.show),
+            perRow:rollCfg.perRow, thanks:rollCfg.thanks, stats:Object.assign({}, rollCfg.stats) },
           obs:{ on:obsCfg.on, port:obsCfg.port, password:obsCfg.password, scene:obsCfg.scene },
           tts:{ on:ttsCfg.on, name:ttsCfg.name, vary:ttsCfg.vary, engine:ttsCfg.engine, vvSpeaker:ttsCfg.vvSpeaker, vvSpeakerName:ttsCfg.vvSpeakerName, volume:ttsCfg.volume }
         });
@@ -2057,6 +2113,14 @@
       if(s.roll.show && typeof s.roll.show==="object"){
         ["comments","bits","gifts","subs"].forEach(function(k){
           if(typeof s.roll.show[k]==="boolean") rollCfg.show[k]=s.roll.show[k];
+        });
+      }
+      var rpr=parseInt(s.roll.perRow,10);
+      if(!isNaN(rpr) && rpr>=1 && rpr<=3) rollCfg.perRow=rpr;
+      if(typeof s.roll.thanks==="string") rollCfg.thanks=s.roll.thanks;
+      if(s.roll.stats && typeof s.roll.stats==="object"){
+        ["comments","viewers","first","duration","evSubs","evGifts","evBits","evRedeems","evFollows"].forEach(function(k){
+          if(typeof s.roll.stats[k]==="boolean") rollCfg.stats[k]=s.roll.stats[k];
         });
       }
     }
@@ -3866,12 +3930,59 @@
     if(!out.comments.length && !out.bits.length && !out.gifts.length && !out.subs.length) return null;
     return out;
   }
-  // the lists to roll: the current session's when it has any data,
-  // otherwise the latest saved summary's lists for this channel
-  function rollDataNow(){
+  /* stream-info values for the roll, read from the same source the
+     name lists come from: the current session's accumulator, or the
+     latest saved summary record. Duration for a live session runs
+     from its start to its last activity (or now, whichever is later
+     is NOT used — lastTs wins so an idle tail does not inflate it;
+     a session with no activity yet falls back to now). */
+  function rollStatsFromAcc(acc){
+    if(!acc) return null;
+    var dur=0;
+    if(acc.startMs){
+      var end=(acc.lastTs && acc.lastTs>acc.startMs) ? acc.lastTs : Date.now();
+      dur=Math.max(0, end-acc.startMs);
+    }
+    return { comments:acc.comments||0, maxViewers:acc.maxViewers||0,
+      firstCount:Object.keys(acc.first||{}).length, durationMs:dur,
+      subs:acc.subs||0, gifts:acc.gifts||0, bits:acc.bits||0,
+      redeems:acc.redeems||0, follows:acc.follows||0 };
+  }
+  function rollStatsFromRec(rec){
+    if(!rec) return null;
+    return { comments:rec.comments||0, maxViewers:rec.maxViewers||0,
+      firstCount:rec.firstCount||0, durationMs:rec.durationMs||0,
+      subs:rec.subs||0, gifts:rec.gifts||0, bits:rec.bits||0,
+      redeems:rec.redeems||0, follows:rec.follows||0 };
+  }
+  // the short info lines to show just before the closing line: only
+  // the toggles that are ON, and only values that actually have data
+  // (a zero / unknown value is skipped, never printed as 0)
+  function rollStatLines(st){
+    if(!st) return [];
+    var t=rollCfg.stats, lines=[];
+    function num(n){ return (n||0).toLocaleString("ja-JP"); }
+    if(t.comments && st.comments>0) lines.push("総コメント数 "+num(st.comments));
+    if(t.viewers && st.maxViewers>0) lines.push("最大同接 "+num(st.maxViewers)+"人");
+    if(t.first && st.firstCount>0) lines.push("初コメ人数 "+num(st.firstCount)+"人");
+    if(t.duration && st.durationMs>0) lines.push("配信時間 "+fmtElapsedMs(st.durationMs));
+    if(t.evSubs && st.subs>0) lines.push("サブスク "+num(st.subs)+"件");
+    if(t.evGifts && st.gifts>0) lines.push("サブギフト "+num(st.gifts)+"件");
+    if(t.evBits && st.bits>0) lines.push("ビッツ "+num(st.bits));
+    if(t.evRedeems && st.redeems>0) lines.push("引き換え "+num(st.redeems)+"件");
+    if(t.evFollows && st.follows>0) lines.push("フォロー "+num(st.follows)+"件");
+    return lines;
+  }
+  // the lists + info values to roll, from ONE source so the two never
+  // mix streams: the current session's when it has any data,
+  // otherwise the latest saved summary's for this channel. Returns
+  // null when there is nothing to roll at all.
+  function rollSourceNow(){
+    var stats=null;
     if(sumCur){
+      stats=rollStatsFromAcc(sumCur);
       var d=rollListsFromAcc(sumCur);
-      if(d){ var f=rollFilterShow(d); if(f) return f; }
+      if(d){ var f=rollFilterShow(d); if(f) return { data:f, stats:stats }; }
     }
     var rec=latestSummary();
     if(rec && rec.roll){
@@ -3879,44 +3990,73 @@
       var ok=function(a){ return Array.isArray(a); };
       if(ok(r.comments) && ok(r.bits) && ok(r.gifts) && ok(r.subs) &&
          (r.comments.length || r.bits.length || r.gifts.length || r.subs.length)){
-        var f2=rollFilterShow(r); if(f2) return f2;
+        var f2=rollFilterShow(r); if(f2) return { data:f2, stats:rollStatsFromRec(rec) };
       }
     }
-    // every section switched OFF: the roll is the thanks line alone,
-    // even when there is no data at all
+    if(!stats && rec) stats=rollStatsFromRec(rec);
+    // every section switched OFF: the roll is the closing line (plus
+    // any enabled info lines) alone, even with no name data at all
     var sh=rollCfg.show;
-    if(!sh.comments && !sh.bits && !sh.gifts && !sh.subs) return { comments:[], bits:[], gifts:[], subs:[] };
+    if(!sh.comments && !sh.bits && !sh.gifts && !sh.subs)
+      return { data:{ comments:[], bits:[], gifts:[], subs:[] }, stats:stats };
+    // no names, but enabled info lines with data still make a roll
+    if(stats && rollStatLines(stats).length)
+      return { data:{ comments:[], bits:[], gifts:[], subs:[] }, stats:stats };
     return null;
   }
-  function buildRollContent(data){
+  function buildRollContent(data, statLines){
     var content=$("rollContent");
     content.innerHTML="";
-    function section(title, items, suffix){
+    function nameEl(it, suffix){
+      var wrap=document.createElement("span"); wrap.className="roll-person";
+      wrap.appendChild(document.createTextNode(it.n));
+      if(suffix){
+        var s=document.createElement("span"); s.className=suffix.cls;
+        s.textContent=suffix.fmt(it);
+        wrap.appendChild(s);
+      }
+      return wrap;
+    }
+    // perRow > 1 packs that many names onto one line (name-only
+    // sections only; bits / gifts always stay one person per line)
+    function section(title, items, suffix, perRow){
       if(!items || !items.length) return;
       var sec=document.createElement("div"); sec.className="roll-sec";
       var h=document.createElement("h3"); h.className="roll-head"; h.textContent=title;
       sec.appendChild(h);
-      items.forEach(function(it){
-        var p=document.createElement("p"); p.className="roll-name";
-        p.appendChild(document.createTextNode(it.n));
-        if(suffix){
-          var s=document.createElement("span"); s.className=suffix.cls;
-          s.textContent=suffix.fmt(it);
-          p.appendChild(s);
+      if(perRow && perRow>1){
+        for(var i=0;i<items.length;i+=perRow){
+          var row=document.createElement("p"); row.className="roll-name roll-names-row";
+          items.slice(i, i+perRow).forEach(function(it){ row.appendChild(nameEl(it, suffix)); });
+          sec.appendChild(row);
         }
-        sec.appendChild(p);
-      });
+      } else {
+        items.forEach(function(it){
+          var p=document.createElement("p"); p.className="roll-name";
+          p.appendChild(nameEl(it, suffix));
+          sec.appendChild(p);
+        });
+      }
       content.appendChild(sec);
     }
     // comment counts ride along only when コメント数を表示 is ON
     // (default OFF: names only); the .roll-cnt style keeps them small
-    section("コメントしてくれた皆さま", data.comments, rollCfg.showCounts ? { cls:"roll-cnt", fmt:function(it){ return "（"+(it.c||0).toLocaleString("ja-JP")+"件）"; } } : null);
-    section("ビッツ", data.bits, { cls:"roll-num", fmt:function(it){ return " "+(it.b||0).toLocaleString("ja-JP")+" Bits"; } });
-    section("サブギフト", data.gifts, { cls:"roll-num", fmt:function(it){ return " "+(it.g||0).toLocaleString("ja-JP")+"個"; } });
-    section("サブスク", data.subs, null);
+    section("コメントしてくれた皆さま", data.comments, rollCfg.showCounts ? { cls:"roll-cnt", fmt:function(it){ return "（"+(it.c||0).toLocaleString("ja-JP")+"件）"; } } : null, rollCfg.perRow);
+    section("ビッツ", data.bits, { cls:"roll-num", fmt:function(it){ return " "+(it.b||0).toLocaleString("ja-JP")+" Bits"; } }, 1);
+    section("サブギフト", data.gifts, { cls:"roll-num", fmt:function(it){ return " "+(it.g||0).toLocaleString("ja-JP")+"個"; } }, 1);
+    section("サブスク", data.subs, null, rollCfg.perRow);
+    // enabled stream-info lines, just before the closing line
+    if(statLines && statLines.length){
+      var ssec=document.createElement("div"); ssec.className="roll-sec roll-stats";
+      statLines.forEach(function(line){
+        var p=document.createElement("p"); p.className="roll-stat"; p.textContent=line;
+        ssec.appendChild(p);
+      });
+      content.appendChild(ssec);
+    }
     var th=document.createElement("div");
     th.className="roll-thanks"; th.id="rollThanks";
-    th.textContent="ありがとうございました";
+    th.textContent=(rollCfg.thanks||"").trim() || "ありがとうございました";
     content.appendChild(th);
   }
   function stopRollAnim(){
@@ -3934,9 +4074,9 @@
     if(typeof closeAnySettingsOverlay==="function") closeAnySettingsOverlay();
     stopRollAnim();
     var content=$("rollContent"), bg=$("rollBg"), empty=$("rollEmpty");
-    var data=rollDataNow();
+    var src=rollSourceNow();
     bg.style.opacity="0";
-    if(!data){
+    if(!src){
       content.innerHTML="";
       content.style.transform="";
       if(empty) empty.hidden=false;
@@ -3945,7 +4085,7 @@
       return;
     }
     if(empty) empty.hidden=true;
-    buildRollContent(data);
+    buildRollContent(src.data, rollStatLines(src.stats));
     scr.hidden=false;
     // measure with the layer visible: the roll starts with the content
     // just below the screen and ends with the thanks line centred
@@ -4007,6 +4147,34 @@
     chk.checked=rollCfg.show[pair[1]]!==false;
     chk.addEventListener("change", function(){
       rollCfg.show[pair[1]]=!!chk.checked;
+      saveSettings();
+    });
+  });
+  var rollPerRowSel=$("rollPerRowSel");
+  if(rollPerRowSel){
+    rollPerRowSel.value=String(rollCfg.perRow||1);
+    rollPerRowSel.addEventListener("change", function(){
+      var v=parseInt(rollPerRowSel.value,10);
+      rollCfg.perRow=(!isNaN(v) && v>=1 && v<=3) ? v : 1;
+      rollPerRowSel.value=String(rollCfg.perRow);
+      saveSettings();
+    });
+  }
+  var rollThanksInput=$("rollThanksInput");
+  if(rollThanksInput){
+    rollThanksInput.value=rollCfg.thanks||"";
+    rollThanksInput.addEventListener("input", function(){
+      rollCfg.thanks=rollThanksInput.value;
+      saveSettings();
+    });
+  }
+  [["rollStatCommentsChk","comments"],["rollStatViewersChk","viewers"],["rollStatFirstChk","first"],["rollStatDurationChk","duration"],
+   ["rollStatEvSubsChk","evSubs"],["rollStatEvGiftsChk","evGifts"],["rollStatEvBitsChk","evBits"],["rollStatEvRedeemsChk","evRedeems"],["rollStatEvFollowsChk","evFollows"]].forEach(function(pair){
+    var chk=$(pair[0]);
+    if(!chk) return;
+    chk.checked=!!rollCfg.stats[pair[1]];
+    chk.addEventListener("change", function(){
+      rollCfg.stats[pair[1]]=!!chk.checked;
       saveSettings();
     });
   });
