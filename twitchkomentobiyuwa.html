@@ -1462,8 +1462,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.7";
+  var APP_VERSION="3.8";
   var CHANGELOG={
+    "3.8":{
+      features:["配信が始まったときと終わったときも、コメント欄に行が出るようにした（「配信開始」「配信終了」。通知のオン／オフに従います）"],
+      fixes:[]
+    },
     "3.7":{
       features:[],
       fixes:["文字入力のないチャンネルポイント引き換えが、再認証しても表示されなかったのを直した（Twitch側で古い通知方式（PubSub）が終了していたため、公式のEventSub方式に切り替えた。あわせて、再認証のときに許可画面が出ず、新しい権限が付かないことがあったのも直した。権限のお願いが出た場合は、もう一度だけ許可をやり直してください）"]
@@ -2021,9 +2025,9 @@
      EventSub's channel.channel_points_custom_reward_redemption.add
      is the official replacement and shares the ad-break connection. */
 
-  /* ---------- own-channel events via EventSub (redemptions + ad breaks) ----------
-     Two kinds of own-channel events never appear in IRC chat, so both
-     come from Twitch's official EventSub feed over ONE shared
+  /* ---------- own-channel events via EventSub (redemptions + ad breaks + stream start/end) ----------
+     These own-channel events never appear in IRC chat, so they come
+     from Twitch's official EventSub feed over ONE shared
      WebSocket connection:
        - channel-point redemptions with NO text input
          (channel.channel_points_custom_reward_redemption.add): IRC
@@ -2034,6 +2038,10 @@
        - ad breaks (channel.ad_break.begin): the notification states
          the moment the break started and its exact length
          (duration_seconds), which is precisely what the row shows.
+       - stream start / end (stream.online / stream.offline): the
+         instant version of the chat-column 「配信開始」/「配信終了」
+         rows — the ~30 s poll detects the same transitions on any
+         channel, and noteStreamState announces each one only once.
      Subscribing requires a token belonging to the channel owner with
      the channel:read:redemptions / channel:read:ads scopes, so this
      only runs while logged in and watching your own channel. The
@@ -2087,7 +2095,7 @@
       if(meta.message_type==="session_welcome"){
         var sess=payload.session||{};
         if(typeof sess.keepalive_timeout_seconds==="number" && sess.keepalive_timeout_seconds>0) esKeepaliveSec=sess.keepalive_timeout_seconds;
-        if(sess.id){ subscribeAdBreak(sess.id, sock); subscribeRedemptions(sess.id, sock); }
+        if(sess.id){ subscribeAdBreak(sess.id, sock); subscribeRedemptions(sess.id, sock); subscribeStreamEvents(sess.id, sock); }
         return;
       }
       if(meta.message_type==="session_reconnect"){
@@ -2105,6 +2113,19 @@
       var evt=payload.event||{};
       if(payload.subscription.type==="channel.channel_points_custom_reward_redemption.add"){
         handleRedemptionEvent(evt, meta);
+        return;
+      }
+      if(payload.subscription.type==="stream.online" || payload.subscription.type==="stream.offline"){
+        // instant stream start/end for the chat-column rows; the poll
+        // (refreshStreamStart) covers every other case, and
+        // noteStreamState announces each transition only once
+        if(channel!==auth.user) return; // this connection only ever serves the own channel
+        if(payload.subscription.type==="stream.online"){
+          var onMs=Date.parse(evt.started_at||"");
+          if(!isNaN(onMs)) noteStreamState(onMs);
+        } else {
+          noteStreamState(null);
+        }
         return;
       }
       if(payload.subscription.type!=="channel.ad_break.begin") return;
@@ -2186,6 +2207,27 @@
       // fresh session and tries the subscription again
       try{ sock.close(); }catch(e){}
     }).catch(function(){ try{ sock.close(); }catch(e){} });
+  }
+  function subscribeStreamEvents(sessionId, sock){
+    // stream.online / stream.offline need no extra scope (the token
+    // already belongs to the broadcaster — this connection only runs
+    // on the own channel). A failure here must NOT drop the shared
+    // socket the way the redemption/ad subscriptions do: the ~30 s
+    // poll still detects the same transitions, just slower.
+    ["stream.online", "stream.offline"].forEach(function(type){
+      fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
+        method:"POST",
+        headers:{ "Client-Id":auth.clientId, "Authorization":"Bearer "+auth.token, "Content-Type":"application/json" },
+        body:JSON.stringify({
+          type:type, version:"1",
+          condition:{ broadcaster_user_id:auth.userId },
+          transport:{ method:"websocket", session_id:sessionId }
+        })
+      }).then(function(r){
+        if(r.status===202 || r.status===409) return; // subscribed (409: one already exists)
+        // otherwise: leave the connection up; the poll covers it
+      }).catch(function(){ /* leave the connection up; the poll covers it */ });
+    });
   }
   function handleRedemptionEvent(evt, meta){
     var login=(evt.user_login||"").toLowerCase();
@@ -2886,14 +2928,60 @@
     if(streamStartMs==null){ setStat("stream", "—"); return; }
     setStat("stream", fmtElapsedMs(Date.now()-streamStartMs));
   }
+  /* ---------- stream start / end rows in the chat column ----------
+     The same confirmed live/offline state that drives the elapsed
+     counter also puts a row in the chat column when the stream starts
+     or ends while connected: 「配信開始」 when it goes live, 「配信終了」
+     (with how long it ran) when it goes offline. Two sources feed ONE
+     state machine (noteStreamState), so a transition is announced
+     exactly once:
+       - the ~30 s poll above (any channel, no login needed), and
+       - EventSub stream.online / stream.offline on the own-channel
+         connection (instant, but only while logged in on your own
+         channel — see subscribeStreamEvents).
+     The first confirmed state after connecting is only a baseline:
+     joining a stream that is already live does not claim it "just
+     started". A failed lookup is NOT offline — it changes nothing, so
+     a network hiccup can never fake an end (or a restart). A start
+     time within two minutes of the announced one counts as the same
+     stream (the two sources can report the same start a few seconds
+     apart). */
+  var streamBaselineDone=false, announcedStartMs=null;
+  function noteStreamState(ms){
+    streamStartMs=ms; // null when the channel is offline
+    renderStreamElapsed();
+    if(!streamBaselineDone){
+      streamBaselineDone=true;
+      announcedStartMs=ms;
+      return;
+    }
+    var prev=announcedStartMs;
+    if(prev!=null && ms!=null && Math.abs(ms-prev)<120000){
+      announcedStartMs=prev; // same stream, reported slightly differently
+      return;
+    }
+    if(prev===ms) return;
+    if(prev!=null) showStreamEndRow(prev);
+    if(ms!=null) showStreamStartRow(ms);
+    announcedStartMs=ms;
+  }
+  function showStreamStartRow(startMs){
+    addNotice("配信開始", "配信が開始されました（"+fmtTime(new Date(startMs))+" 開始）");
+  }
+  function showStreamEndRow(startMs){
+    var dur=Date.now()-startMs;
+    var text="配信が終了しました";
+    if(dur>0) text+="（配信時間 "+fmtElapsedMs(dur)+"）";
+    addNotice("配信終了", text);
+  }
   function refreshStreamStart(){
     if(!channel) return;
     var forChannel=channel;
-    fetchStreamStartMs(forChannel).then(function(ms){
+    fetchStreamStateMs(forChannel).then(function(res){
       if(forChannel!==channel) return; // channel changed while fetching
-      streamStartMs=ms; // null when the channel is offline
-      renderStreamElapsed();
-    });
+      if(!res.known) return; // lookup failed: keep the last confirmed state
+      noteStreamState(res.startMs);
+    }, function(){ /* lookup failed: keep the last confirmed state */ });
   }
   function startStreamElapsed(){
     stopStreamElapsed();
@@ -2906,6 +2994,9 @@
     if(streamTickTimer){ clearInterval(streamTickTimer); streamTickTimer=null; }
     if(streamStartTimer){ clearInterval(streamStartTimer); streamStartTimer=null; }
     streamStartMs=null;
+    // the next connection re-baselines: its first confirmed state is
+    // not announced as a stream start/end
+    streamBaselineDone=false; announcedStartMs=null;
     // redraw at once, so a disconnect never leaves the last counted
     // value frozen in the slot (startStreamElapsed re-renders right
     // after calling this, so the — only shows while truly stopped)
@@ -2922,14 +3013,25 @@
   // since THIS stream started.) When the start time cannot be
   // determined — offline, or the lookup failed — the history is kept
   // exactly as before.
-  function fetchStreamStartMs(forChannel){
+  // One lookup, two readings: { known:true, startMs } is a CONFIRMED
+  // state (startMs null = the channel is offline), while a rejected
+  // promise or known:false means the lookup itself failed and says
+  // nothing about the stream. fetchStreamStartMs keeps the old
+  // null-for-everything reading for the history cutoff; the stream
+  // start/end rows need the distinction (see noteStreamState).
+  function fetchStreamStateMs(forChannel){
     return gqlFetch("query($login:String!){ user(login:$login){ stream { createdAt } } }", { login:forChannel })
       .then(function(j){
         var u=j && j.data && j.data.user;
-        if(!u || !u.stream) return null;
+        if(!u) return { known:false, startMs:null };
+        if(!u.stream) return { known:true, startMs:null };
         var ms=Date.parse(u.stream.createdAt||"");
-        return isNaN(ms) ? null : ms;
-      })
+        return isNaN(ms) ? { known:false, startMs:null } : { known:true, startMs:ms };
+      });
+  }
+  function fetchStreamStartMs(forChannel){
+    return fetchStreamStateMs(forChannel)
+      .then(function(res){ return res.startMs; })
       .catch(function(){ return null; });
   }
   function loadHistory(){
