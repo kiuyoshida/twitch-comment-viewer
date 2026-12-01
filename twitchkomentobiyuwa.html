@@ -456,6 +456,47 @@
   /* ---------- stream summary panel （配信おつかれまとめ） ---------- */
   .summary-line{margin:0 0 6px; font-size:14px; line-height:1.7}
   .summary-top{margin:0 0 8px; padding-left:22px; font-size:14px; line-height:1.75}
+  /* ---------- end roll （エンドロール) ---------- */
+  /* Full-screen movie-style credits. The layer itself starts fully
+     transparent (the viewer shows through); #rollBg is a black layer
+     whose opacity is driven by the scroll progress in JS (0 at the
+     start, 0.85 by 70% of the scroll, then held). White text with a
+     strong shadow stays readable while the background is still clear. */
+  #rollScreen{position:fixed; inset:0; z-index:150; cursor:pointer}
+  #rollScreen[hidden]{display:none !important}
+  #rollBg{position:absolute; inset:0; background:#000; opacity:0; pointer-events:none}
+  .roll-viewport{position:absolute; inset:0; overflow:hidden; pointer-events:none}
+  .roll-content{
+    position:absolute; left:0; right:0; top:0; padding:0 20px;
+    text-align:center; color:#fff; will-change:transform;
+    text-shadow:0 2px 10px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9);
+  }
+  .roll-sec{margin:0 0 72px}
+  .roll-head{font-size:clamp(22px,4.5vw,32px); font-weight:800; margin:0 0 26px; letter-spacing:.04em}
+  .roll-name{font-size:clamp(18px,3.4vw,25px); line-height:1.5; margin:0 0 14px; font-weight:600; word-break:break-word}
+  .roll-name .roll-num{font-size:.78em; font-weight:700; opacity:.85; white-space:nowrap}
+  .roll-name .roll-cnt{font-size:.62em; font-weight:400; opacity:.7; white-space:nowrap}
+  .roll-thanks{
+    font-size:clamp(26px,5.5vw,40px); font-weight:800; letter-spacing:.05em; padding:30px 0 10px;
+  }
+  #rollEmpty{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#fff; font-size:19px; font-weight:700; margin:0; padding:20px; text-align:center;
+    text-shadow:0 2px 10px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9);
+  }
+  #rollEmpty[hidden]{display:none !important}
+  .roll-hint{
+    position:absolute; left:0; right:0; bottom:14px; margin:0; text-align:center;
+    color:#fff; font-size:12.5px; opacity:.55; pointer-events:none;
+    text-shadow:0 1px 6px rgba(0,0,0,.8);
+    animation:rollHintFade 1.2s ease 5s forwards;
+  }
+  @keyframes rollHintFade{to{opacity:0}}
+  .roll-speed-row{display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:700; color:var(--text)}
+  .roll-speed-row select{
+    border:1px solid var(--line); background:var(--panel-2); color:var(--text);
+    border-radius:7px; padding:4px 6px; font-size:13.5px; font-family:inherit; min-height:2.25rem;
+  }
   @media (max-width:560px){
     .settings-overlay{padding:12px 8px}
     .settings-panel{max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); border-radius:13px}
@@ -1055,6 +1096,8 @@
   <button class="mini-btn" id="colResetBtn" type="button" title="列の並びと幅を初期状態に戻します">↩ 列をリセット</button>
   <button class="mini-btn" id="chattersBtn" type="button" title="チャット参加者を表示します。自分の配信では公式API（Helix）、それ以外はIRCで確認できた参加者を表示します">👥 参加者リスト</button>
   <button class="mini-btn" id="summaryBtn" type="button" title="直近の配信のまとめ（配信時間・コメント総数・最大同接・初コメ人数・コメント数トップ5・イベント件数）を表示します">📊 まとめ</button>
+  <button class="mini-btn" id="rollBtn" type="button" title="その配信でコメント・ビッツ・サブギフト・サブスクをしてくれた人の名前を、映画のエンドロール風に全画面で流します（背景は透明から徐々に暗くなります。クリックで閉じます）">🎬 エンドロール</button>
+  <button class="mini-btn" id="rollCfgBtn" type="button" aria-expanded="false" aria-controls="rollBody" title="エンドロールのスクロール速度を設定します（設定は保存されます）">🎬 ロール設定</button>
   <button class="mini-btn" id="badgeCfgBtn" type="button" aria-expanded="false" aria-controls="badgeBody" title="表示するバッジの種類を選べます（選んだ内容は保存されます）">🏅 バッジ設定</button>
   <button class="mini-btn" id="soundCfgBtn" type="button" aria-expanded="false" aria-controls="soundBody" title="初コメ／今日初／サブスク／ギフト／ビッツ／引き換え／フォローなどのときに鳴る効果音の種類・音量・音源ファイルを設定します（設定は保存されます）">🔔 効果音設定</button>
   <button class="mini-btn" id="ttsCfgBtn" type="button" aria-expanded="false" aria-controls="ttsBody" title="新しいコメントをブラウザの音声で読み上げます（設定は保存されます）">🔊 読み上げ</button>
@@ -1344,6 +1387,29 @@
   </div>
 </div>
 
+<div class="badge-body settings-overlay" id="rollBody" hidden>
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="rollPanelTitle">
+    <div class="settings-head">
+      <h2 id="rollPanelTitle">🎬 エンドロール<span class="settings-sub">その配信でコメント・ビッツ・サブギフト・サブスクをしてくれた人の名前を、映画のエンドロール風に流します</span></h2>
+      <button class="mini-btn settings-close" type="button" data-close-settings="roll">✕ 閉じる</button>
+    </div>
+    <div class="settings-content">
+      <div class="roll-speed-row">
+        <label for="rollSpeedSel">スクロール速度</label>
+        <select id="rollSpeedSel">
+          <option value="slow">ゆっくり</option>
+          <option value="normal" selected>ふつう</option>
+          <option value="fast">はやい</option>
+        </select>
+      </div>
+      <div class="badge-actions">
+        <button class="btn btn-primary" id="rollStartBtn" type="button">🎬 ロールを開始</button>
+      </div>
+      <p class="badge-note">ツールバーの「🎬 エンドロール」からも開始できます。背景は透明から始まり、進むにつれて暗くなります。ロールはクリックで閉じます。使う名前リストは、今の配信のもの（無ければ、保存済みの最新の配信のもの）です。</p>
+    </div>
+  </div>
+</div>
+
 <div id="stage">
 <aside id="streamPane" aria-label="配信画面">
   <div class="stream-frame">
@@ -1422,6 +1488,15 @@
       <p class="badge-note" id="summaryEmpty" hidden>まだまとめがありません</p>
     </div>
   </div>
+</div>
+
+<div id="rollScreen" hidden role="dialog" aria-label="エンドロール">
+  <div id="rollBg"></div>
+  <div class="roll-viewport">
+    <div class="roll-content" id="rollContent"></div>
+  </div>
+  <p id="rollEmpty" hidden>まだデータがありません</p>
+  <p class="roll-hint">クリックで閉じる</p>
 </div>
 
 <div id="userCard" role="dialog" aria-modal="true" aria-label="ユーザーカード">
@@ -1522,8 +1597,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.12";
+  var APP_VERSION="3.13";
   var CHANGELOG={
+    "3.13":{
+      features:["エンドロールを追加した。ツールバーの「🎬 エンドロール」を押すと、その配信でコメント・ビッツ・サブギフト・サブスクをしてくれた人の名前が映画のエンドロール風に流れる（背景は透明から徐々に暗くなり、クリックで閉じる）。名前リストは配信のまとめと一緒に保存されるので、配信後でも再生できる。速度は「🎬 ロール設定」で3段階から選べる"],
+      fixes:[]
+    },
     "3.12":{
       features:["フォローされたら、コメント欄に「フォロー」の行が出るようにした（自分のチャンネルでログイン中のときだけ。権限が1つ増えたので、次に開いたとき再認証をお願いすることがあります）","配信が終わると、その配信のまとめ（配信時間・コメント総数・最大同接・初コメ人数・コメント数トップ5・サブスクやビッツなどの件数）を表示するようにした。ツールバーの「📊 まとめ」から、保存済みの最新まとめをいつでも見返せます（自動表示は「通知」のオン／オフに従います）"],
       fixes:[]
@@ -1744,6 +1823,9 @@
   var SETTINGS_STABLE_KEY="twitchViewerSettings";
   var SETTINGS_VERSION=3;
   var settingsSaveTimer=null;
+  /* end-roll scroll speed ("slow" | "normal" | "fast"), chosen in the
+     🎬 ロール設定 panel and persisted with the other UI settings */
+  var rollCfg={ speed:"normal" };
   function readStoredSettings(){
     var candidates=[SETTINGS_KEY, SETTINGS_STABLE_KEY];
     try{
@@ -1781,6 +1863,7 @@
           statHidden:Object.assign({}, statHidden),
           userBg:Object.assign({}, userBgColors),
           sound:JSON.parse(JSON.stringify(soundCfg)),
+          roll:{ speed:rollCfg.speed },
           tts:{ on:ttsCfg.on, name:ttsCfg.name, vary:ttsCfg.vary, engine:ttsCfg.engine, vvSpeaker:ttsCfg.vvSpeaker, vvSpeakerName:ttsCfg.vvSpeakerName, volume:ttsCfg.volume }
         });
         try{ localStorage.setItem(SETTINGS_KEY, payload); }catch(e){}
@@ -1907,6 +1990,11 @@
           soundCfg[k].vol=Math.max(0, Math.min(100, svol));
         }
       });
+    }
+    if(s.roll && typeof s.roll==="object" && ["slow","normal","fast"].indexOf(s.roll.speed)!==-1){
+      rollCfg.speed=s.roll.speed;
+      var rsel=g("rollSpeedSel");
+      if(rsel) rsel.value=s.roll.speed;
     }
     if(s.tts && typeof s.tts==="object"){
       if(typeof s.tts.on==="boolean") ttsCfg.on=s.tts.on;
@@ -3490,7 +3578,11 @@
   var sumCur=null; // accumulator for the stream being watched now
   var sumSaveTimer=null;
   function sumNewAcc(startMs){
-    return { startMs:startMs||0, lastTs:0, comments:0, maxViewers:0, first:{}, counts:{}, subs:0, gifts:0, bits:0, redeems:0, follows:0 };
+    // bitsBy / giftsBy / subsBy are the per-user name lists for the
+    // end roll: login -> {n, b} (total bits), {n, g} (gift count),
+    // {n} (subscriber). Commenters reuse counts (login -> {n, c}).
+    return { startMs:startMs||0, lastTs:0, comments:0, maxViewers:0, first:{}, counts:{}, subs:0, gifts:0, bits:0, redeems:0, follows:0,
+      bitsBy:{}, giftsBy:{}, subsBy:{} };
   }
   function sumReadStore(key){
     try{ var j=JSON.parse(localStorage.getItem(key)||"null"); return (j && typeof j==="object") ? j : {}; }catch(e){ return {}; }
@@ -3505,7 +3597,10 @@
       sumCur={ startMs:p.startMs||0, lastTs:p.lastTs||0, comments:p.comments||0, maxViewers:p.maxViewers||0,
         first:(p.first && typeof p.first==="object") ? p.first : {},
         counts:(p.counts && typeof p.counts==="object") ? p.counts : {},
-        subs:p.subs||0, gifts:p.gifts||0, bits:p.bits||0, redeems:p.redeems||0, follows:p.follows||0 };
+        subs:p.subs||0, gifts:p.gifts||0, bits:p.bits||0, redeems:p.redeems||0, follows:p.follows||0,
+        bitsBy:(p.bitsBy && typeof p.bitsBy==="object") ? p.bitsBy : {},
+        giftsBy:(p.giftsBy && typeof p.giftsBy==="object") ? p.giftsBy : {},
+        subsBy:(p.subsBy && typeof p.subsBy==="object") ? p.subsBy : {} };
     } else {
       sumCur=sumNewAcc(statsForStartMs||streamStartMs||0);
     }
@@ -3545,7 +3640,14 @@
     if(name) c.n=name;
     c.c++;
     if(firstFlags && (firstFlags.firstEver || firstFlags.firstToday)) acc.first[loginKey]=true;
-    if(bitsAmt>0) acc.bits+=bitsAmt;
+    if(bitsAmt>0){
+      acc.bits+=bitsAmt;
+      // end roll: per-user bits total
+      var bb=acc.bitsBy[loginKey];
+      if(!bb) bb=acc.bitsBy[loginKey]={ n:name||loginKey, b:0 };
+      if(name) bb.n=name;
+      bb.b+=bitsAmt;
+    }
     sumTouch();
   }
   function sumNoteViewers(n){
@@ -3564,7 +3666,10 @@
       .sort(function(a,b){ return b.c-a.c; }).slice(0,5);
     var rec={ startMs:acc.startMs, endMs:endMs, durationMs:Math.max(0, endMs-acc.startMs),
       comments:acc.comments, maxViewers:acc.maxViewers, firstCount:Object.keys(acc.first).length,
-      top:top, subs:acc.subs, gifts:acc.gifts, bits:acc.bits, redeems:acc.redeems, follows:acc.follows };
+      top:top, subs:acc.subs, gifts:acc.gifts, bits:acc.bits, redeems:acc.redeems, follows:acc.follows,
+      // end-roll name lists for this stream, saved with the summary so
+      // the roll can be replayed after the stream (or a restart)
+      roll:rollListsFromAcc(acc) };
     var store=sumReadStore(SUM_LATEST_KEY);
     store[channel]=rec;
     sumWriteStore(SUM_LATEST_KEY, store);
@@ -3641,6 +3746,159 @@
   }
   var summaryBtn=$("summaryBtn");
   if(summaryBtn) summaryBtn.addEventListener("click", function(){ showSummaryPanel(latestSummary()); });
+
+  /* ---------- end roll （エンドロール) ----------
+     Movie-style credits over a full-screen layer: the names gathered
+     for the current stream session (the same accumulator the summary
+     uses) scroll up from the bottom, and the last line
+     「ありがとうございました」 stops centred on screen. The layer
+     starts fully transparent and darkens as the scroll progresses —
+     fully dark (85% black) at 70% of the scroll, then held. A click
+     closes it. When the current session has no data, the latest saved
+     summary's lists are used instead (they are saved with the summary
+     per channel, so the roll survives the stream ending and restarts).
+     Sections with no names are skipped; with no data at all a short
+     「まだデータがありません」 is shown without scrolling. */
+  var rollBodyEl=$("rollBody"), rollCfgBtn=$("rollCfgBtn");
+  var ROLL_SPEEDS={ slow:45, normal:80, fast:130 }; // px per second
+  var rollRaf=null, rollAutoCloseTimer=null;
+  // build the four name lists from a summary accumulator; null when
+  // every list is empty
+  function rollListsFromAcc(acc){
+    if(!acc) return null;
+    function sorted(map, valKey){
+      return Object.keys(map||{}).map(function(k){
+        var o={ n:(map[k] && map[k].n) || k };
+        o.v=(map[k] && map[k][valKey]) || 0;
+        return o;
+      }).sort(function(a,b){ return b.v-a.v; });
+    }
+    var comments=sorted(acc.counts, "c").map(function(o){ return { n:o.n, c:o.v }; });
+    var bits=sorted(acc.bitsBy, "b").map(function(o){ return { n:o.n, b:o.v }; });
+    var gifts=sorted(acc.giftsBy, "g").map(function(o){ return { n:o.n, g:o.v }; });
+    var subs=Object.keys(acc.subsBy||{}).map(function(k){ return { n:(acc.subsBy[k] && acc.subsBy[k].n) || k }; });
+    if(!comments.length && !bits.length && !gifts.length && !subs.length) return null;
+    return { comments:comments, bits:bits, gifts:gifts, subs:subs };
+  }
+  // the lists to roll: the current session's when it has any data,
+  // otherwise the latest saved summary's lists for this channel
+  function rollDataNow(){
+    if(sumCur){
+      var d=rollListsFromAcc(sumCur);
+      if(d) return d;
+    }
+    var rec=latestSummary();
+    if(rec && rec.roll){
+      var r=rec.roll;
+      var ok=function(a){ return Array.isArray(a); };
+      if(ok(r.comments) && ok(r.bits) && ok(r.gifts) && ok(r.subs) &&
+         (r.comments.length || r.bits.length || r.gifts.length || r.subs.length)) return r;
+    }
+    return null;
+  }
+  function buildRollContent(data){
+    var content=$("rollContent");
+    content.innerHTML="";
+    function section(title, items, suffix){
+      if(!items || !items.length) return;
+      var sec=document.createElement("div"); sec.className="roll-sec";
+      var h=document.createElement("h3"); h.className="roll-head"; h.textContent=title;
+      sec.appendChild(h);
+      items.forEach(function(it){
+        var p=document.createElement("p"); p.className="roll-name";
+        p.appendChild(document.createTextNode(it.n));
+        if(suffix){
+          var s=document.createElement("span"); s.className=suffix.cls;
+          s.textContent=suffix.fmt(it);
+          p.appendChild(s);
+        }
+        sec.appendChild(p);
+      });
+      content.appendChild(sec);
+    }
+    section("コメントしてくれた皆さま", data.comments, { cls:"roll-cnt", fmt:function(it){ return "（"+(it.c||0).toLocaleString("ja-JP")+"件）"; } });
+    section("ビッツ", data.bits, { cls:"roll-num", fmt:function(it){ return " "+(it.b||0).toLocaleString("ja-JP")+" Bits"; } });
+    section("サブギフト", data.gifts, { cls:"roll-num", fmt:function(it){ return " "+(it.g||0).toLocaleString("ja-JP")+"個"; } });
+    section("サブスク", data.subs, null);
+    var th=document.createElement("div");
+    th.className="roll-thanks"; th.id="rollThanks";
+    th.textContent="ありがとうございました";
+    content.appendChild(th);
+  }
+  function stopRollAnim(){
+    if(rollRaf){ cancelAnimationFrame(rollRaf); rollRaf=null; }
+    if(rollAutoCloseTimer){ clearTimeout(rollAutoCloseTimer); rollAutoCloseTimer=null; }
+  }
+  function closeRoll(){
+    stopRollAnim();
+    var scr=$("rollScreen");
+    if(scr) scr.hidden=true;
+  }
+  function startRoll(){
+    var scr=$("rollScreen");
+    if(!scr) return;
+    if(typeof closeAnySettingsOverlay==="function") closeAnySettingsOverlay();
+    stopRollAnim();
+    var content=$("rollContent"), bg=$("rollBg"), empty=$("rollEmpty");
+    var data=rollDataNow();
+    bg.style.opacity="0";
+    if(!data){
+      content.innerHTML="";
+      content.style.transform="";
+      if(empty) empty.hidden=false;
+      scr.hidden=false;
+      rollAutoCloseTimer=setTimeout(closeRoll, 2600);
+      return;
+    }
+    if(empty) empty.hidden=true;
+    buildRollContent(data);
+    scr.hidden=false;
+    // measure with the layer visible: the roll starts with the content
+    // just below the screen and ends with the thanks line centred
+    var H=scr.clientHeight || window.innerHeight || 600;
+    var thanks=$("rollThanks");
+    var thanksCenter=thanks ? (thanks.offsetTop + thanks.offsetHeight/2) : 0;
+    var startY=H, endY=(H/2)-thanksCenter;
+    var travel=Math.max(0, startY-endY);
+    var speed=ROLL_SPEEDS[rollCfg.speed] || ROLL_SPEEDS.normal;
+    var dur=travel>0 ? (travel/speed)*1000 : 0;
+    content.style.transform="translateY("+startY+"px)";
+    if(dur<=0){ bg.style.opacity="0.85"; return; }
+    var t0=null;
+    function step(ts){
+      if(t0===null) t0=ts;
+      var p=(ts-t0)/dur; if(p>1) p=1;
+      content.style.transform="translateY("+(startY-travel*p)+"px)";
+      // darken with the scroll: 85% black by 70% progress, then hold
+      bg.style.opacity=String(0.85*Math.min(1, p/0.7));
+      if(p<1) rollRaf=requestAnimationFrame(step);
+      else rollRaf=null;
+    }
+    rollRaf=requestAnimationFrame(step);
+  }
+  var rollBtn=$("rollBtn");
+  if(rollBtn) rollBtn.addEventListener("click", startRoll);
+  var rollStartBtn=$("rollStartBtn");
+  if(rollStartBtn) rollStartBtn.addEventListener("click", startRoll);
+  var rollScreenEl=$("rollScreen");
+  if(rollScreenEl) rollScreenEl.addEventListener("click", closeRoll);
+  if(rollCfgBtn && rollBodyEl){
+    rollCfgBtn.addEventListener("click", function(){
+      var willOpen=rollBodyEl.hidden;
+      rollBodyEl.hidden=!willOpen;
+      rollCfgBtn.setAttribute("aria-expanded", willOpen?"true":"false");
+    });
+  }
+  var rollSpeedSel=$("rollSpeedSel");
+  if(rollSpeedSel){
+    rollSpeedSel.value=rollCfg.speed;
+    rollSpeedSel.addEventListener("change", function(){
+      if(["slow","normal","fast"].indexOf(rollSpeedSel.value)!==-1){
+        rollCfg.speed=rollSpeedSel.value;
+        saveSettings();
+      }
+    });
+  }
 
   /* ---------- past comments (history) on connect ---------- */
   // Twitch IRC itself sends no history, so recent comments are fetched from
@@ -4096,11 +4354,26 @@
         // mystery gift counts once per recipient, like the row says)
         var nAcc=sumEnsure();
         if(nAcc){
+          // end roll: per-user name lists (subscriber names, gifter
+          // totals). The actor is the notice's sender.
+          var actorLogin=nickFromPrefix(m.prefix).toLowerCase();
+          var actorName=m.tags["display-name"]||nickFromPrefix(m.prefix);
           if(id==="sub"||id==="resub"){ nAcc.subs++; nAcc.lastTs=Date.now(); sumTouch(); }
           else if(id==="subgift"){ nAcc.gifts++; nAcc.lastTs=Date.now(); sumTouch(); }
           else if(id==="submysterygift"){
             var mgc=parseInt(m.tags["msg-param-mass-gift-count"]||"",10);
             nAcc.gifts+=(mgc>0 ? mgc : 1); nAcc.lastTs=Date.now(); sumTouch();
+          }
+          if(actorLogin){
+            if((id==="sub"||id==="resub") && !nAcc.subsBy[actorLogin]){
+              nAcc.subsBy[actorLogin]={ n:actorName||actorLogin }; sumTouch();
+            } else if(id==="subgift" || id==="submysterygift"){
+              var gb=nAcc.giftsBy[actorLogin];
+              if(!gb) gb=nAcc.giftsBy[actorLogin]={ n:actorName||actorLogin, g:0 };
+              if(actorName) gb.n=actorName;
+              gb.g += (id==="submysterygift" ? (mgc>0 ? mgc : 1) : 1);
+              sumTouch();
+            }
           }
         }
         if(noticeShown && evKind) playKindSound(evKind, false);
@@ -5474,7 +5747,8 @@
     { el:badgeBodyEl, btn:badgeCfgBtn },
     { el:soundBodyEl, btn:soundCfgBtn },
     { el:transferBodyEl, btn:transferBtn },
-    { el:ttsBodyEl, btn:ttsCfgBtn }
+    { el:ttsBodyEl, btn:ttsCfgBtn },
+    { el:rollBodyEl, btn:rollCfgBtn }
   ];
   function closeSettingsEntry(entry){
     if(!entry || !entry.el || entry.el.hidden) return false;
@@ -5513,6 +5787,7 @@
         : key==="badge" ? settingsOverlayEntries[1]
         : key==="sound" ? settingsOverlayEntries[2]
         : key==="tts" ? settingsOverlayEntries[4]
+        : key==="roll" ? settingsOverlayEntries[5]
         : settingsOverlayEntries[3];
       closeSettingsEntry(entry);
     });
@@ -6058,6 +6333,8 @@
   focusExitBtn.addEventListener("click", function(){ setFocusMode(false); });
   document.addEventListener("keydown", function(e){
     if(e.key!=="Escape") return;
+    var rs=$("rollScreen");
+    if(rs && !rs.hidden){ closeRoll(); return; }
     if(typeof closeAnySettingsOverlay==="function" && closeAnySettingsOverlay()) return;
     if($("userCard").classList.contains("show")) closeUserCard();
     else if(document.body.classList.contains("focus-mode")) setFocusMode(false);
