@@ -202,10 +202,11 @@
      pane is hidden and the chat fills the stage exactly as before.
      In stream mode (body.stream-mode) the pane shows the live Twitch
      player beside the chat, like the Twitch watch page: video on the
-     left, comments on the right. body.stream-swapped flips the two
-     sides (comments left / video right). On narrow screens the two
-     stack vertically instead (video on top, or on the bottom when
-     swapped), so nothing ever scrolls sideways.
+     left, comments on the right. body.stream-pos-* moves the pane:
+     right flips the two sides, top / bottom stack it above / below
+     the chat (body.stream-vertical). On narrow screens the two stack
+     vertically instead (video on top for 左／上, on the bottom for
+     右／下), so nothing ever scrolls sideways.
      The chat column's width comes from --chat-w, set by the split
      sizing code (sizeSplit): with no user-chosen ratio it is sized so
      the player area left over is EXACTLY 16:9 for the height on
@@ -220,7 +221,9 @@
     background:#000;
   }
   body.stream-mode main{flex:0 0 var(--chat-w,430px); min-width:0; width:auto}
-  body.stream-mode.stream-swapped #stage{flex-direction:row-reverse}
+  body.stream-mode.stream-pos-right #stage{flex-direction:row-reverse}
+  body.stream-mode.stream-pos-top #stage{flex-direction:column}
+  body.stream-mode.stream-pos-bottom #stage{flex-direction:column-reverse}
   /* draggable divider between the stream pane and the chat: drag it
      (or focus it and use the arrow keys) to change the split ratio;
      double-click returns to the default 16:9-fit ratio */
@@ -255,11 +258,27 @@
   .stream-title{color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0}
   .stream-meta a{color:var(--accent); font-weight:700; white-space:nowrap; text-decoration:none}
   .stream-meta a:hover{text-decoration:underline}
-  /* the swap button only makes sense while the stream is shown */
-  #swapBtn[disabled]{opacity:.45; cursor:default}
+  /* the position picker only makes sense while the stream is shown */
+  #streamPosSel[disabled]{opacity:.45; cursor:default}
+  /* stream on top / bottom (body.stream-vertical): the stage stacks
+     vertically at any width — the same shapes as the narrow-screen
+     rules below, with --stream-h once the divider has set a height
+     (by dragging, or the wide-stage default computed in sizeSplit) */
+  body.stream-mode.stream-vertical #streamPane{flex:0 0 auto; width:100%}
+  body.stream-mode.stream-vertical .stream-frame{flex:0 0 auto; aspect-ratio:16/9}
+  body.stream-mode.stream-vertical main{flex:1 1 auto; min-width:0; width:100%}
+  body.stream-mode.stream-vertical #splitDivider{
+    flex:0 0 12px; cursor:row-resize; align-items:center;
+    border-left:0; border-right:0;
+    border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+  }
+  body.stream-mode.stream-vertical #splitDivider::before{width:auto; height:4px; flex:1; margin:0 12px}
+  body.stream-mode.stream-vertical.split-custom #streamPane{flex:0 0 var(--stream-h,auto)}
+  body.stream-mode.stream-vertical.split-custom .stream-frame{flex:1 1 auto; aspect-ratio:auto; min-height:0}
   @media (max-width:900px){
     body.stream-mode #stage{flex-direction:column}
-    body.stream-mode.stream-swapped #stage{flex-direction:column-reverse}
+    body.stream-mode.stream-pos-right #stage,
+    body.stream-mode.stream-pos-bottom #stage{flex-direction:column-reverse}
     body.stream-mode #streamPane{flex:0 0 auto; width:100%}
     body.stream-mode .stream-frame{flex:0 0 auto; aspect-ratio:16/9}
     body.stream-mode main{flex:1 1 auto; min-width:0; width:100%}
@@ -717,6 +736,7 @@
   #chattersList li .chatter-name{font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0}
   #chattersList li .role{font-size:10.5px; font-weight:800; color:var(--accent); border:1px solid var(--accent); border-radius:4px; padding:1px 5px; flex:none}
   #chattersList li .stay{margin-left:auto; flex:none; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap}
+  #chattersList li .avatar-img, #chattersList li .avatar-fallback{border-radius:50%; flex:none}
   #chattersMsg{padding:10px 14px; font-size:13px; color:var(--muted); line-height:1.6}
   #chattersMsg.err{color:var(--danger)}
 
@@ -1117,7 +1137,14 @@
   </label>
   <button class="mini-btn" id="focusBtn" type="button" aria-pressed="false" title="接続バー・設定・フッターを隠してコメントを縦いっぱいに表示します（同接・アクティブ数などの統計は残ります）">⛶ コメントだけ表示</button>
   <button class="mini-btn" id="streamBtn" type="button" aria-pressed="false" title="配信画面（Twitchのプレイヤー）をコメントの横に並べて表示します。本来のTwitchの配信画面と同じ並び（左が配信画面・右がコメント）になります">🖥 配信＋コメント</button>
-  <button class="mini-btn" id="swapBtn" type="button" title="配信画面とコメントの左右を入れ替えます（「配信＋コメント」を表示しているときだけ使えます）" disabled>⇄ 左右入れ替え</button>
+  <label title="配信画面を置く場所です（「配信＋コメント」を表示しているときだけ使えます）">配信画面の位置
+    <select id="streamPosSel" aria-label="配信画面の位置" disabled>
+      <option value="left">左</option>
+      <option value="right">右</option>
+      <option value="top">上</option>
+      <option value="bottom">下</option>
+    </select>
+  </label>
   <button class="mini-btn" id="pauseBtn" type="button" aria-pressed="false">⏸ 一時停止</button>
   <button class="mini-btn" id="clearBtn" type="button">🗑 クリア</button>
   <button class="mini-btn" id="colResetBtn" type="button" title="列の並びと幅を初期状態に戻します">↩ 列をリセット</button>
@@ -1502,7 +1529,7 @@
     <a id="streamOpenLink" href="https://www.twitch.tv/" target="_blank" rel="noopener" hidden>Twitchで開く</a>
   </div>
 </aside>
-<div id="splitDivider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="配信画面とコメントの幅の比率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" title="ドラッグで配信画面とコメントの幅の比率を変えられます（ダブルクリックで初期比率に戻ります）"></div>
+<div id="splitDivider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="配信画面とコメントの大きさの比率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30" title="ドラッグで配信画面とコメントの大きさの比率を変えられます（ダブルクリックで初期比率に戻ります）"></div>
 <main>
   <div id="colHeader" role="row" aria-label="列ヘッダー（ドラッグで入れ替え、右端ドラッグで幅変更）"></div>
   <div id="chatScroll">
@@ -1513,10 +1540,10 @@
       <p>名前をタップすると、その人のユーザーカード（この配信でのコメント一覧・累計回数・今日初／初コメかどうか・入室中なら滞在時間）が開きます。カードには「通算の記録」もあり、これまでの滞在時間の合計・通算コメント数・ビッツの合計・サブスクの累計月数など、その人の細かい情報が見られます（記録はこのブラウザに保存され、配信が変わっても消えません）。カードの中から、その人のコメントを色枠で目立たせることもできます。<br />
       自分のチャンネル名を含むコメント（メンション）は黄色くハイライトされます。</p>
       <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、数字バーの位置は「数字バーの位置」で変えられます。</p>
-      <p>接続すると過去のコメントも最大30件まで遡って表示します。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
+      <p>接続すると過去のコメントも最大30件まで遡って表示します（その配信が始まってからのサブスク・サブギフト・ビッツ・連続視聴・チャンネルポイント引き換えなどのイベントも、コメントと時系列で一緒に表示します。配信開始より前の分は表示しません）。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
       <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。配信が始まったとき・終わったときも行が出ます（接続した時点で既に配信中なら、その開始時刻の行が出ます。ビューワーを切断しただけでは終了の行は出ません）。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
       <p>入退室だけ見たいときは「入退室を開く」で、画面右のパネルに出せます（ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます）。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・配信時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
-      <p>ツールバーの「🖥 配信＋コメント」を押すと、配信画面（Twitchのプレイヤー）をコメントの横に並べて、本来のTwitchの配信画面のような形で見られます（左が配信画面・右がコメント）。「⇄ 左右入れ替え」を押すと、配信画面とコメントの左右を入れ替えられます。もう一度「🖥 配信＋コメント」を押すと、元のコメントだけの形に戻ります。選んだ並びは保存され、次回開いたときもそのままです。配信画面とコメントの間にある仕切りはドラッグで動かせて、幅の比率を好きに変えられます（比率も保存されます）。初期状態では、配信画面が16:9に収まる比率になっていて、コメント欄は残りの幅いっぱいに広がります（画面が小さいときは、コメント欄の最低幅を優先します）。仕切りをダブルクリックすると、その初期比率に戻ります。画面が狭いときは、配信画面とコメントが上下に並びます（入れ替えると上下も入れ替わります）。</p>
+      <p>ツールバーの「🖥 配信＋コメント」を押すと、配信画面（Twitchのプレイヤー）をコメントの横に並べて、本来のTwitchの配信画面のような形で見られます（左が配信画面・右がコメント）。「配信画面の位置」で、配信画面を左・右・上・下のどこに置くか選べます。もう一度「🖥 配信＋コメント」を押すと、元のコメントだけの形に戻ります。選んだ並びは保存され、次回開いたときもそのままです。配信画面とコメントの間にある仕切りはドラッグで動かせて、大きさの比率を好きに変えられます（比率も保存されます）。初期状態では、配信画面が16:9に収まる比率になっていて、コメント欄は残りの幅いっぱいに広がります（画面が小さいときは、コメント欄の最低幅を優先します）。仕切りをダブルクリックすると、その初期比率に戻ります。画面が狭いときは、配信画面とコメントが上下に並びます（左／上を選ぶと配信画面が上、右／下を選ぶと下になります）。</p>
     </div>
     <ul id="chat" aria-live="off"></ul>
     <button id="jumpBtn" type="button">↓ 最新へ</button>
@@ -1645,7 +1672,7 @@
   <span>名前をタップして開くユーザーカードでは、リスナーごとにコメントの背景色をカラーパレット（プリセット＋好きな色）から変更できます。選んだ色は保存され、その人のコメント行の背景に付きます。「目立たせる」の色枠とは別々に使えます</span>
   <span>文字サイズを変えると、コメント行の縦の余白・バッジ・アイコンの大きさも同じ割合で変わり、行の高さごと広く／狭くなります</span>
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
-  <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「⇄ 左右入れ替え」で左右を入れ替えられます。選んだ並びは保存されます）。2つの間の仕切りはドラッグで動かせて幅の比率を変えられ、比率も保存されます。初期比率は配信画面が16:9に収まる幅（画面が小さいときはコメント欄の幅を優先）で、仕切りをダブルクリックすると初期比率に戻ります。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
+  <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「配信画面の位置」で左・右・上・下を選べます。選んだ並びは保存されます）。2つの間の仕切りはドラッグで動かせて大きさの比率を変えられ、比率も保存されます。初期比率は配信画面が16:9に収まる幅（画面が小さいときはコメント欄の幅を優先）で、仕切りをダブルクリックすると初期比率に戻ります。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
   <span>ツールバーの「🔊 読み上げ」をONにすると、新しく届いたコメントを音声で読み上げます。過去コメントや入退室・引き換えなどのイベント行は読みません。長いコメントは切り詰め、読み上げが溜まったら古いものから捨てます。「リスナーごとに声を変える」をONにすると、名前から決まる声で読み分け、同じ人はいつも同じ声になります。読み上げ方法は「ブラウザの声」と「VOICEVOX」から選べます。VOICEVOXを選ぶと、PCで起動している無料のVOICEVOXの声（ずんだもん等）で読み上げます（声のデータはVOICEVOX側のものを使い、このページには含まれません）。話者は読み上げ設定の「話者リストを取得」から選べ、初期値は、あれば ずんだもん（ノーマル）です。ブラウザ版でVOICEVOXにつなぐには、初回だけVOICEVOX側の許可設定が必要です：VOICEVOXを起動したままブラウザで http://127.0.0.1:50021/setting を開き、「Allow Origin」にこのページのアドレス（https://kiuyoshida.github.io）を入れて、CORS Policy Modeは localapps のまま、VOICEVOXを再起動してください。そのあと「話者リストを取得」を押すと話者が選べます（読み上げ設定内の「つながらないときは」にも同じ手順があります）</span>
   <span id="footerVersion">ブラウザ版 v3.6（WEB公開版）</span>
 </footer>
@@ -1677,8 +1704,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.17";
+  var APP_VERSION="3.18";
   var CHANGELOG={
+    "3.18":{
+      features:["参加者リストの名前の横に、その人のプロフィール画像（サムネ）を表示するようにした（取得できないときは頭文字のタイル）","入退室の表示で、Twitchの表示名が分かる人はログインIDではなく表示名で出すようにした","「配信＋コメント」の配信画面の位置に「上」と「下」を追加した（左・右・上・下から選べます。上下のときも仕切りをドラッグして高さを変えられます）","接続時に読み込む過去分に、その配信が始まってから接続するまでの間に贈られたサブスク・サブギフト・ビッツ・連続視聴・チャンネルポイント引き換え（文字入力のあるもの）も、コメントと時系列で一緒に表示するようにした（配信開始より前の分は含みません）"],
+      fixes:[]
+    },
     "3.17":{
       features:["エンドロールの暗転を、最後は100%の黒さ（真っ黒）になるようにした（暗くなり始めるタイミングと進み方は今まで通りで、スクロールの約70%で最大に到達し、その後は維持される）"],
       fixes:[]
@@ -1815,6 +1846,32 @@
   var userRecords={}; // login(lower) -> {name, color, firstToday, firstEver, comments:[{ts,text}]} for the user card
   var joinedAt={}; // login(lower) -> timestamp (ms) when the user was first seen in this session (JOIN or first comment)
   var ircPresent={}; // login(lower) -> timestamp (ms) first confirmed present over IRC in this session (JOIN / NAMES reply / live comment); removed on PART. This is the current-participants list the chatters panel falls back to.
+  /* ---------- display names for join/part ----------
+     JOIN / PART lines carry only the login, never a display name, so
+     the name shown for them comes from what the viewer has learned
+     elsewhere: the display name on the person's comments and notices
+     (noteDisplayName, called from addChat / handleUserNotice), the
+     chatters API, or the lifetime record. Keys stay logins; only the
+     label changes, and rows already on screen are relabelled when a
+     name is learned later (refreshJoinNames). */
+  var displayNames={}; // login(lower) -> Twitch display name
+  function noteDisplayName(loginKey, name){
+    if(!loginKey || !name) return;
+    var lk=String(loginKey).toLowerCase();
+    if(displayNames[lk]===name) return;
+    displayNames[lk]=name;
+    refreshJoinNames(lk);
+  }
+  function displayNameFor(loginKey){
+    if(!loginKey) return "";
+    var lk=String(loginKey).toLowerCase();
+    if(displayNames[lk]) return displayNames[lk];
+    var rec=userRecords[lk];
+    if(rec && rec.name) return rec.name;
+    var lt=ltPeek(lk);
+    if(lt && lt.n) return lt.n;
+    return "";
+  }
   /* ---------- columns (order + widths, in-memory for this session) ---------- */
   var COL_DEFS=[
     {id:"time", label:"時刻", defW:56, minW:44, maxW:120},
@@ -1970,7 +2027,7 @@
           fontSize:fontRange.value,
           statSize: sr ? sr.value : "20",
           focusPos: fp ? fp.value : "tl",
-          streamMode: streamLayout.on, streamSwap: streamLayout.swapped,
+          streamMode: streamLayout.on, streamPos: streamLayout.pos, streamSwap: (streamLayout.pos==="right" || streamLayout.pos==="bottom"),
           streamRatio: streamLayout.ratio,
           theme:document.documentElement.getAttribute("data-theme")||"",
           colOrder:colOrder.slice(), colWidths:Object.assign({}, colWidths),
@@ -2001,12 +2058,14 @@
     persistSettingsNow();
   }
   // stream split layout (配信＋コメント): on = show the Twitch player
-  // beside the chat, swapped = comments on the left / stream on the
-  // right flipped. ratio = the chat's share of the stage (width when
-  // side by side, height when stacked) chosen by dragging the
-  // divider; null = the default, where the player area is sized to
-  // exactly 16:9. Declared here so loadSettings can restore it.
-  var streamLayout={ on:false, swapped:false, ratio:null };
+  // beside the chat, pos = where the stream pane sits ("left" |
+  // "right" | "top" | "bottom"; older saves only had a left/right
+  // swap flag, which loadSettings maps to left / right). ratio = the
+  // chat's share of the stage (width when side by side, height when
+  // stacked) chosen by dragging the divider; null = the default,
+  // where the player area is sized to exactly 16:9. Declared here so
+  // loadSettings can restore it.
+  var streamLayout={ on:false, pos:"left", ratio:null };
   // split sizing constants (declared here, next to streamLayout,
   // because loadSettings -> applyStreamLayout -> sizeSplit runs
   // before the stream section further down is reached)
@@ -2051,7 +2110,8 @@
     if(fp && ["tr","tl","br","bl"].indexOf(s.focusPos)!==-1) fp.value=s.focusPos;
     applyStatsPosition();
     if(typeof s.streamMode==="boolean") streamLayout.on=s.streamMode;
-    if(typeof s.streamSwap==="boolean") streamLayout.swapped=s.streamSwap;
+    if(["left","right","top","bottom"].indexOf(s.streamPos)!==-1) streamLayout.pos=s.streamPos;
+    else if(typeof s.streamSwap==="boolean") streamLayout.pos=s.streamSwap ? "right" : "left";
     if(typeof s.streamRatio==="number" && s.streamRatio>0.05 && s.streamRatio<0.9) streamLayout.ratio=s.streamRatio;
     applyStreamLayout();
     if(s.theme==="dark" || s.theme==="light") document.documentElement.setAttribute("data-theme", s.theme);
@@ -3282,6 +3342,7 @@
     // per-user comment count for this stream + first-comment flags.
     // Counted before the filters so hidden comments still count.
     var loginKey=login.toLowerCase();
+    noteDisplayName(loginKey, name);
     commentCounts[loginKey]=(commentCounts[loginKey]||0)+1;
     var myCount=commentCounts[loginKey];
     // lifetime totals (user card): counted on the same pass, with a
@@ -4375,6 +4436,21 @@
       .then(function(res){ return res.startMs; })
       .catch(function(){ return null; });
   }
+  // Past USERNOTICEs that count as history events: subs / resubs /
+  // gifts, watch-streak milestones, and redemptions that arrived in
+  // USERNOTICE form. Bits need no entry here: a cheer is a PRIVMSG
+  // with a bits tag, so it already flows through addChat (bits chip +
+  // counts) exactly like a live cheer. Redemptions with no text input
+  // leave no chat record at all, so they stay EventSub-only, as
+  // before.
+  function isHistoryEvent(pm){
+    var t=pm.tags||{};
+    if(t["custom-reward-id"]) return true;
+    var id=t["msg-id"]||"";
+    if(id==="sub"||id==="resub"||id==="subgift"||id==="submysterygift") return true;
+    if(id==="viewermilestone" && t["msg-param-category"]==="watch-streak") return true;
+    return false;
+  }
   function loadHistory(){
     if(historyLoading || !channel) return;
     historyLoading=true;
@@ -4391,26 +4467,45 @@
       .then(function(j){
         historyLoading=false;
         var raw=(j && j.messages) || [];
-        var msgs=[];
-        raw.forEach(function(line){
-          try{ var pm=parseLine(line); if(pm.command==="PRIVMSG") msgs.push(pm); }catch(e){}
+        // Comments and event notices in ONE timeline, oldest first.
+        // The same stream-start cutoff applies to both: anything from
+        // before this stream started (a previous broadcast) is
+        // dropped, and handleUserNotice / addChat dedupe by message
+        // id against anything that also arrives live.
+        var items=[];
+        raw.forEach(function(line, idx){
+          try{
+            var pm=parseLine(line);
+            var kind = pm.command==="PRIVMSG" ? "msg"
+              : (pm.command==="USERNOTICE" && isHistoryEvent(pm)) ? "notice" : "";
+            if(!kind) return;
+            var t=parseInt((pm.tags||{})["tmi-sent-ts"]||"",10);
+            items.push({ ts:isNaN(t)?0:t, seq:idx, kind:kind, m:pm });
+          }catch(e){}
         });
         if(startMs!=null){
-          msgs=msgs.filter(function(pm){
-            var t=parseInt((pm.tags||{})["tmi-sent-ts"]||"",10);
-            return isNaN(t) || t>=startMs; // no timestamp: cannot judge, keep
+          items=items.filter(function(it){
+            return !it.ts || it.ts>=startMs; // no timestamp: cannot judge, keep
           });
         }
-        if(!msgs.length){ addSystem("過去のコメントはありませんでした（ここからのコメントを表示します）"); return; }
-        // Count EVERY fetched past comment (per-user counts and the user
-        // card include them all), but only draw the most recent 30 rows
-        // so the chat does not flood on connect. The older ones go
-        // through addChat in count-only mode: same bookkeeping, no DOM.
-        var shown=msgs.slice(-30);
-        var counted=msgs.slice(0, msgs.length-shown.length);
-        counted.forEach(function(pm){ addChat(pm, {history:true, countOnly:true}); });
-        addHistorySep("過去のコメント "+shown.length+"件（回数は取得した過去分も含めて集計）");
-        shown.forEach(function(pm){ addChat(pm, {history:true}); });
+        items.sort(function(a,b){ return (a.ts-b.ts) || (a.seq-b.seq); });
+        if(!items.length){ addSystem("過去のコメントはありませんでした（ここからのコメントを表示します）"); return; }
+        // Count EVERY fetched past item (per-user counts, the user
+        // card and the stream summary include them all), but only
+        // draw the most recent 30 rows so the chat does not flood on
+        // connect. The older ones go through in count-only mode:
+        // same bookkeeping, no DOM.
+        var shown=items.slice(-30);
+        var counted=items.slice(0, items.length-shown.length);
+        counted.forEach(function(it){
+          if(it.kind==="msg") addChat(it.m, {history:true, countOnly:true});
+          else handleUserNotice(it.m, {history:true, countOnly:true});
+        });
+        addHistorySep("過去のコメント・イベント "+shown.length+"件（集計は取得した過去分も含めて集計）");
+        shown.forEach(function(it){
+          if(it.kind==="msg") addChat(it.m, {history:true});
+          else handleUserNotice(it.m, {history:true});
+        });
         addHistorySep("ここから新しいコメント");
       })
       .catch(function(){
@@ -4681,6 +4776,159 @@
       addSystem("切断しました");
     }
   }
+  /* ---------- USERNOTICE events (sub / gift / streak / redemption) ----------
+     One handler for live IRC USERNOTICEs and for the ones read back
+     from the past-messages archive on connect (opts.history). The
+     rendering and the bookkeeping (lifetime totals, stream summary)
+     are exactly the live ones; history events are silent, are cut off
+     at the current stream's start by the loader, and are deduped
+     against live arrivals by message id (seenMsgIds, shared with
+     PRIVMSG in addChat). opts.countOnly runs only the bookkeeping,
+     mirroring the count-only pass for older past comments. */
+  function handleUserNotice(m, opts){
+    opts=opts||{};
+    var isHistory=!!opts.history, countOnly=!!opts.countOnly;
+    var mid=(m.tags||{}).id;
+    if(mid){
+      if(seenMsgIds[mid]) return;
+      seenMsgIds[mid]=true;
+    }
+    var dnLogin=nickFromPrefix(m.prefix||"");
+    if(dnLogin && m.tags["display-name"]) noteDisplayName(dnLogin.toLowerCase(), m.tags["display-name"]);
+    // A redemption can also arrive in USERNOTICE form, carrying a
+    // custom-reward-id tag instead of coming as a PRIVMSG. Show it
+    // as a redemption row (never as a generic notice, and never
+    // dropped for having an empty body); if the same redemption
+    // was already shown via PRIVMSG/EventSub, claimRedemption skips
+    // the duplicate.
+    if(m.tags["custom-reward-id"]){
+      var rdLogin=nickFromPrefix(m.prefix), rdKey=rdLogin.toLowerCase();
+      var rdName=m.tags["display-name"]||rdLogin;
+      var rdText=m.params[m.params.length-1]||"";
+      var rdTs=parseInt(m.tags["tmi-sent-ts"]||"",10); if(isNaN(rdTs)) rdTs=Date.now();
+      trackActive(rdKey, rdTs);
+      if(countOnly){
+        // older history: same bookkeeping as showRedemption
+        // (lifetime total + stream summary), nothing drawn
+        if(!claimRedemption(rdKey, m.tags["custom-reward-id"], rdTs)){
+          ltRedeem(rdKey);
+          var rdAcc=sumEnsure();
+          if(rdAcc){ rdAcc.redeems++; rdAcc.lastTs=rdTs; sumTouch(); }
+        }
+      } else if(!claimRedemption(rdKey, m.tags["custom-reward-id"], rdTs)){
+        showRedemption(rdName, rdKey, m.tags["custom-reward-id"], m.tags["msg-id"]||"", rdText, isHistory);
+      }
+      return;
+    }
+    var sys=(m.tags["system-msg"]||"").trim();
+    var id=m.tags["msg-id"]||"";
+    var label="通知";
+    var evKind="";
+    if(id==="sub"){ label="サブスク"; evKind="sub"; }
+    else if(id==="resub"){ label="サブスク更新"; evKind="sub"; }
+    else if(id==="subgift"||id==="submysterygift"){ label="サブギフト"; evKind="gift"; }
+    else if(id==="raid") label="レイド";
+    else if(id==="viewermilestone"){
+      // a watch streak shared by the viewer arrives as its own
+      // milestone notice (category watch-streak, value = how many
+      // consecutive streams they have watched)
+      if(m.tags["msg-param-category"]==="watch-streak"){ label="連続視聴"; evKind="streak"; }
+      else label="視聴マイルストーン";
+    }
+    else if(id==="ritual") label="参加";
+    else if(id==="announcement") label="お知らせ";
+    var extra=m.params[m.params.length-1]||"";
+    var noticeShown=noticeChk.checked;
+    // Always show the numbers, read from the USERNOTICE tags
+    // themselves (the system-msg sentence alone does not reliably
+    // carry them in a readable form): tier and cumulative months
+    // for sub / resub, gift count and tier for gifts, viewer count
+    // for raids. Bits amounts are shown as a chip on the cheer
+    // comment itself, and streak months get their own row below.
+    var tierRaw=m.tags["msg-param-tier"]||m.tags["msg-param-sub-plan"]||"";
+    var tierText="";
+    if(/prime/i.test(tierRaw)) tierText="Prime";
+    else if(parseInt(tierRaw,10)>=3000) tierText="ティア3";
+    else if(parseInt(tierRaw,10)>=2000) tierText="ティア2";
+    else if(parseInt(tierRaw,10)>=1000) tierText="ティア1";
+    var detailParts=[];
+    if(tierText) detailParts.push(tierText);
+    if(id==="sub"||id==="resub"){
+      var cumMonths=parseInt(m.tags["msg-param-cumulative-months"]||"",10);
+      if(cumMonths>0) detailParts.push("累計 "+cumMonths+" ヶ月");
+      var paidMonths=parseInt(m.tags["msg-param-months"]||"",10);
+      if(paidMonths>1) detailParts.push(paidMonths+" ヶ月分");
+    }
+    else if(id==="subgift"){
+      var recip=m.tags["msg-param-recipient-display-name"]||m.tags["msg-param-recipient-user-name"]||"";
+      if(recip) detailParts.push(recip+" さんへ");
+      var giftMonths=parseInt(m.tags["msg-param-gift-months"]||"",10);
+      if(giftMonths>1) detailParts.push(giftMonths+" ヶ月分");
+      var senderCount1=parseInt(m.tags["msg-param-sender-count"]||"",10);
+      if(senderCount1>0) detailParts.push("ギフト累計 "+senderCount1+" 個");
+    }
+    else if(id==="submysterygift"){
+      var massCount=parseInt(m.tags["msg-param-mass-gift-count"]||"",10);
+      if(massCount>0) detailParts.push(massCount+" 人分をまとめてギフト");
+      var senderCount2=parseInt(m.tags["msg-param-sender-count"]||"",10);
+      if(senderCount2>0) detailParts.push("ギフト累計 "+senderCount2+" 個");
+    }
+    else if(id==="raid"){
+      var raidViewers=parseInt(m.tags["msg-param-viewerCount"]||"",10);
+      if(raidViewers>0) detailParts.push(raidViewers.toLocaleString("ja-JP")+" 人でレイド");
+    }
+    else if(id==="viewermilestone" && m.tags["msg-param-category"]==="watch-streak"){
+      var streakValue=parseInt(m.tags["msg-param-value"]||"",10);
+      if(streakValue>0) detailParts.push("連続 "+streakValue+" 回視聴");
+    }
+    var detailText=detailParts.length ? "（"+detailParts.join("・")+"）" : "";
+    var noticeText=sys+(extra&&extra!==sys?" ― "+extra:"");
+    if(!noticeText){
+      var whoFallback=m.tags["display-name"]||nickFromPrefix(m.prefix);
+      noticeText=(whoFallback?whoFallback+" さん":"")+" "+label;
+    }
+    if(!countOnly) addNotice(label, noticeText+detailText);
+    // lifetime totals (user card): sub months / tier, gifts given
+    // and received, as Twitch reports them on the notice itself
+    ltNotice(m, id);
+    // stream summary: sub / gift counts for this stream (a
+    // mystery gift counts once per recipient, like the row says)
+    var nAcc=sumEnsure();
+    if(nAcc){
+      // end roll: per-user name lists (subscriber names, gifter
+      // totals). The actor is the notice's sender.
+      var actorLogin=nickFromPrefix(m.prefix).toLowerCase();
+      var actorName=m.tags["display-name"]||nickFromPrefix(m.prefix);
+      if(id==="sub"||id==="resub"){ nAcc.subs++; nAcc.lastTs=Date.now(); sumTouch(); }
+      else if(id==="subgift"){ nAcc.gifts++; nAcc.lastTs=Date.now(); sumTouch(); }
+      else if(id==="submysterygift"){
+        var mgc=parseInt(m.tags["msg-param-mass-gift-count"]||"",10);
+        nAcc.gifts+=(mgc>0 ? mgc : 1); nAcc.lastTs=Date.now(); sumTouch();
+      }
+      if(actorLogin){
+        if((id==="sub"||id==="resub") && !nAcc.subsBy[actorLogin]){
+          nAcc.subsBy[actorLogin]={ n:actorName||actorLogin }; sumTouch();
+        } else if(id==="subgift" || id==="submysterygift"){
+          var gb=nAcc.giftsBy[actorLogin];
+          if(!gb) gb=nAcc.giftsBy[actorLogin]={ n:actorName||actorLogin, g:0 };
+          if(actorName) gb.n=actorName;
+          gb.g += (id==="submysterygift" ? (mgc>0 ? mgc : 1) : 1);
+          sumTouch();
+        }
+      }
+    }
+    if(noticeShown && evKind && !isHistory && !countOnly) playKindSound(evKind, false);
+    // watch streak: when a viewer shares their streak with a resub,
+    // Twitch sends it as the msg-param-streak-months tag. Show it
+    // as its own event row, with its own sound (slightly delayed
+    // so it does not clash with the resub sound above).
+    var streakMonths=parseInt(m.tags["msg-param-streak-months"]||"",10);
+    if(id==="resub" && noticeShown && streakMonths>0){
+      var streakWho=m.tags["display-name"]||nickFromPrefix(m.prefix);
+      if(!countOnly) addNotice("連続視聴", streakWho+" さんが連続 "+streakMonths+" ヶ月視聴中です（サブスク更新で送られました）");
+      if(!isHistory && !countOnly) setTimeout(function(){ playKindSound("streak", false); }, 650);
+    }
+  }
   function handleLine(line){
     if(line.indexOf("PING")===0){ if(ws) ws.send("PONG :tmi.twitch.tv"); return; }
     var m=parseLine(line);
@@ -4705,134 +4953,9 @@
         if(paused){ pending.push(m); if(pending.length>500) pending.shift(); }
         else addChat(m);
         break;
-      case "USERNOTICE": {
-        // A redemption can also arrive in USERNOTICE form, carrying a
-        // custom-reward-id tag instead of coming as a PRIVMSG. Show it
-        // as a redemption row (never as a generic notice, and never
-        // dropped for having an empty body); if the same redemption
-        // was already shown via PRIVMSG/EventSub, claimRedemption skips
-        // the duplicate.
-        if(m.tags["custom-reward-id"]){
-          var rdLogin=nickFromPrefix(m.prefix), rdKey=rdLogin.toLowerCase();
-          var rdName=m.tags["display-name"]||rdLogin;
-          var rdText=m.params[m.params.length-1]||"";
-          var rdTs=parseInt(m.tags["tmi-sent-ts"]||"",10); if(isNaN(rdTs)) rdTs=Date.now();
-          trackActive(rdKey, rdTs);
-          if(!claimRedemption(rdKey, m.tags["custom-reward-id"], rdTs)){
-            showRedemption(rdName, rdKey, m.tags["custom-reward-id"], m.tags["msg-id"]||"", rdText, false);
-          }
-          break;
-        }
-        var sys=(m.tags["system-msg"]||"").trim();
-        var id=m.tags["msg-id"]||"";
-        var label="通知";
-        var evKind="";
-        if(id==="sub"){ label="サブスク"; evKind="sub"; }
-        else if(id==="resub"){ label="サブスク更新"; evKind="sub"; }
-        else if(id==="subgift"||id==="submysterygift"){ label="サブギフト"; evKind="gift"; }
-        else if(id==="raid") label="レイド";
-        else if(id==="viewermilestone"){
-          // a watch streak shared by the viewer arrives as its own
-          // milestone notice (category watch-streak, value = how many
-          // consecutive streams they have watched)
-          if(m.tags["msg-param-category"]==="watch-streak"){ label="連続視聴"; evKind="streak"; }
-          else label="視聴マイルストーン";
-        }
-        else if(id==="ritual") label="参加";
-        else if(id==="announcement") label="お知らせ";
-        var extra=m.params[m.params.length-1]||"";
-        var noticeShown=noticeChk.checked;
-        // Always show the numbers, read from the USERNOTICE tags
-        // themselves (the system-msg sentence alone does not reliably
-        // carry them in a readable form): tier and cumulative months
-        // for sub / resub, gift count and tier for gifts, viewer count
-        // for raids. Bits amounts are shown as a chip on the cheer
-        // comment itself, and streak months get their own row below.
-        var tierRaw=m.tags["msg-param-tier"]||m.tags["msg-param-sub-plan"]||"";
-        var tierText="";
-        if(/prime/i.test(tierRaw)) tierText="Prime";
-        else if(parseInt(tierRaw,10)>=3000) tierText="ティア3";
-        else if(parseInt(tierRaw,10)>=2000) tierText="ティア2";
-        else if(parseInt(tierRaw,10)>=1000) tierText="ティア1";
-        var detailParts=[];
-        if(tierText) detailParts.push(tierText);
-        if(id==="sub"||id==="resub"){
-          var cumMonths=parseInt(m.tags["msg-param-cumulative-months"]||"",10);
-          if(cumMonths>0) detailParts.push("累計 "+cumMonths+" ヶ月");
-          var paidMonths=parseInt(m.tags["msg-param-months"]||"",10);
-          if(paidMonths>1) detailParts.push(paidMonths+" ヶ月分");
-        }
-        else if(id==="subgift"){
-          var recip=m.tags["msg-param-recipient-display-name"]||m.tags["msg-param-recipient-user-name"]||"";
-          if(recip) detailParts.push(recip+" さんへ");
-          var giftMonths=parseInt(m.tags["msg-param-gift-months"]||"",10);
-          if(giftMonths>1) detailParts.push(giftMonths+" ヶ月分");
-          var senderCount1=parseInt(m.tags["msg-param-sender-count"]||"",10);
-          if(senderCount1>0) detailParts.push("ギフト累計 "+senderCount1+" 個");
-        }
-        else if(id==="submysterygift"){
-          var massCount=parseInt(m.tags["msg-param-mass-gift-count"]||"",10);
-          if(massCount>0) detailParts.push(massCount+" 人分をまとめてギフト");
-          var senderCount2=parseInt(m.tags["msg-param-sender-count"]||"",10);
-          if(senderCount2>0) detailParts.push("ギフト累計 "+senderCount2+" 個");
-        }
-        else if(id==="raid"){
-          var raidViewers=parseInt(m.tags["msg-param-viewerCount"]||"",10);
-          if(raidViewers>0) detailParts.push(raidViewers.toLocaleString("ja-JP")+" 人でレイド");
-        }
-        else if(id==="viewermilestone" && m.tags["msg-param-category"]==="watch-streak"){
-          var streakValue=parseInt(m.tags["msg-param-value"]||"",10);
-          if(streakValue>0) detailParts.push("連続 "+streakValue+" 回視聴");
-        }
-        var detailText=detailParts.length ? "（"+detailParts.join("・")+"）" : "";
-        var noticeText=sys+(extra&&extra!==sys?" ― "+extra:"");
-        if(!noticeText){
-          var whoFallback=m.tags["display-name"]||nickFromPrefix(m.prefix);
-          noticeText=(whoFallback?whoFallback+" さん":"")+" "+label;
-        }
-        addNotice(label, noticeText+detailText);
-        // lifetime totals (user card): sub months / tier, gifts given
-        // and received, as Twitch reports them on the notice itself
-        ltNotice(m, id);
-        // stream summary: sub / gift counts for this stream (a
-        // mystery gift counts once per recipient, like the row says)
-        var nAcc=sumEnsure();
-        if(nAcc){
-          // end roll: per-user name lists (subscriber names, gifter
-          // totals). The actor is the notice's sender.
-          var actorLogin=nickFromPrefix(m.prefix).toLowerCase();
-          var actorName=m.tags["display-name"]||nickFromPrefix(m.prefix);
-          if(id==="sub"||id==="resub"){ nAcc.subs++; nAcc.lastTs=Date.now(); sumTouch(); }
-          else if(id==="subgift"){ nAcc.gifts++; nAcc.lastTs=Date.now(); sumTouch(); }
-          else if(id==="submysterygift"){
-            var mgc=parseInt(m.tags["msg-param-mass-gift-count"]||"",10);
-            nAcc.gifts+=(mgc>0 ? mgc : 1); nAcc.lastTs=Date.now(); sumTouch();
-          }
-          if(actorLogin){
-            if((id==="sub"||id==="resub") && !nAcc.subsBy[actorLogin]){
-              nAcc.subsBy[actorLogin]={ n:actorName||actorLogin }; sumTouch();
-            } else if(id==="subgift" || id==="submysterygift"){
-              var gb=nAcc.giftsBy[actorLogin];
-              if(!gb) gb=nAcc.giftsBy[actorLogin]={ n:actorName||actorLogin, g:0 };
-              if(actorName) gb.n=actorName;
-              gb.g += (id==="submysterygift" ? (mgc>0 ? mgc : 1) : 1);
-              sumTouch();
-            }
-          }
-        }
-        if(noticeShown && evKind) playKindSound(evKind, false);
-        // watch streak: when a viewer shares their streak with a resub,
-        // Twitch sends it as the msg-param-streak-months tag. Show it
-        // as its own event row, with its own sound (slightly delayed
-        // so it does not clash with the resub sound above).
-        var streakMonths=parseInt(m.tags["msg-param-streak-months"]||"",10);
-        if(id==="resub" && noticeShown && streakMonths>0){
-          var streakWho=m.tags["display-name"]||nickFromPrefix(m.prefix);
-          addNotice("連続視聴", streakWho+" さんが連続 "+streakMonths+" ヶ月視聴中です（サブスク更新で送られました）");
-          setTimeout(function(){ playKindSound("streak", false); }, 650);
-        }
+      case "USERNOTICE":
+        handleUserNotice(m, null);
         break;
-      }
       case "CLEARCHAT": {
         var target=m.tags["target-user"];
         if(target){
@@ -4869,8 +4992,9 @@
         if(jk && !joinedAt[jk]) joinedAt[jk]=Date.now();
         if(jk && !ircPresent[jk]) ircPresent[jk]=Date.now();
         if(jk) ltTouch(jk, Date.now());
-        var jtext=jn+" さんが入室しました";
-        recordJoinPart("join", jtext);
+        var jdisp=displayNameFor(jk)||jn;
+        var jtext=jdisp+" さんが入室しました";
+        recordJoinPart("join", jk, jdisp, " さんが入室しました");
         if(joinChk.checked) addSystem(jtext);
         break;
       }
@@ -4881,8 +5005,10 @@
         // the stay is over: bank it into the lifetime totals
         if(pk && joinedAt[pk]) ltBankStay(pk, Date.now()-joinedAt[pk]);
         if(pk){ delete joinedAt[pk]; delete ircPresent[pk]; }
-        var ptext=pn+" さんが退室しました"+(stayed ? "（滞在時間: "+stayed+"）" : "");
-        recordJoinPart("part", ptext);
+        var pdisp=displayNameFor(pk)||pn;
+        var prest=" さんが退室しました"+(stayed ? "（滞在時間: "+stayed+"）" : "");
+        var ptext=pdisp+prest;
+        recordJoinPart("part", pk, pdisp, prest);
         if(joinChk.checked) addSystem(ptext);
         break;
       }
@@ -5243,8 +5369,10 @@
       return page();
     }).then(function(all){
       return all.map(function(c){
+        var lk=(c.user_login||"").toLowerCase();
+        if(lk) noteDisplayName(lk, c.user_name||"");
         return {
-          login:(c.user_login||"").toLowerCase(),
+          login:lk,
           name:c.user_name||c.user_login||"",
           role: c.is_broadcaster ? "配信者" : c.is_moderator ? "MOD" : c.is_vip ? "VIP" : ""
         };
@@ -6254,8 +6382,8 @@
   var joinPanelEl=$("joinPanel"), joinListEl=$("joinList"),
       joinCountEl=$("joinCount"), joinEmptyEl=$("joinEmpty"), joinMsgEl=$("joinMsg"),
       joinPopBtnEl=$("joinPopBtn");
-  function recordJoinPart(kind, text){
-    var entry={ t:Date.now(), kind:kind, text:text };
+  function recordJoinPart(kind, login, name, rest){
+    var entry={ t:Date.now(), kind:kind, login:(login||"").toLowerCase(), name:name||login||"", rest:rest||"", text:(name||login||"")+(rest||"") };
     joinLog.push(entry);
     if(joinLog.length>500) joinLog.shift();
     appendJoinPanel(entry);
@@ -6266,8 +6394,33 @@
     li.className=entry.kind;
     var t=doc.createElement("span"); t.className="time"; t.textContent=fmtTime(new Date(entry.t));
     li.appendChild(t);
-    li.appendChild(doc.createTextNode((entry.kind==="join"?"→ ":"← ")+entry.text));
+    li.appendChild(doc.createTextNode(entry.kind==="join"?"→ ":"← "));
+    if(entry.login){
+      li.dataset.login=entry.login;
+      // the label is the person's Twitch display name when one is
+      // known (learned from their comments / notices), else the login
+      var nm=doc.createElement("span"); nm.className="join-name";
+      nm.textContent=displayNameFor(entry.login)||entry.name||entry.login;
+      li.appendChild(nm);
+      li.appendChild(doc.createTextNode(entry.rest||""));
+    } else {
+      li.appendChild(doc.createTextNode(entry.text||""));
+    }
     return li;
+  }
+  // a display name learned later (the person commented after joining)
+  // relabels that person's join/part rows already on screen, in the
+  // in-page panel and in the separate window alike
+  function refreshJoinNames(lk){
+    var name=displayNames[lk];
+    if(!name) return;
+    var docs=[document];
+    if(joinWin && !joinWin.closed) docs.push(joinWin.document);
+    docs.forEach(function(d){
+      Array.prototype.forEach.call(d.querySelectorAll('li[data-login="'+lk+'"] .join-name'), function(el){
+        el.textContent=name;
+      });
+    });
   }
   function appendJoinPanel(entry){
     if(!joinListEl) return;
@@ -6837,8 +6990,20 @@
   // streamLayout.ratio, the chat's share of the stage). Double-click
   // the divider (or the keyboard) to go back to the default.
   var splitEffRatio=null; // the chat share currently in effect (default or custom)
-  function splitIsColumn(){
+  function splitIsNarrow(){
     return !!(window.matchMedia && window.matchMedia("(max-width:900px)").matches);
+  }
+  function splitIsColumn(){
+    // the stage stacks vertically when the stream sits on top /
+    // bottom, and on narrow screens for every position
+    return streamLayout.pos==="top" || streamLayout.pos==="bottom" || splitIsNarrow();
+  }
+  // whether the stream pane comes first along the stage's axis
+  // (left / top). In a stacked stage 左 also puts the stream on top
+  // and 右 puts it at the bottom, exactly as the old swap did.
+  function splitStreamFirst(){
+    if(splitIsColumn()) return streamLayout.pos==="left" || streamLayout.pos==="top";
+    return streamLayout.pos==="left";
   }
   function sizeSplit(){
     if(!streamLayout.on) return;
@@ -6848,10 +7013,23 @@
     var dv=$("splitDivider");
     if(splitIsColumn()){
       if(dv) dv.setAttribute("aria-orientation","horizontal");
-      if(streamLayout.ratio==null){
-        // stacked default: the player keeps its natural 16:9 height
+      if(streamLayout.ratio==null && splitIsNarrow()){
+        // stacked on a narrow screen: the player keeps its natural
+        // 16:9 height and the chat takes the rest
         document.body.classList.remove("split-custom");
         splitEffRatio=null;
+        return;
+      }
+      if(streamLayout.ratio==null){
+        // stream on top / bottom of a wide stage: the default height
+        // is the 16:9 height for the stage width, capped at 62% of
+        // the stage height so the chat keeps a usable share
+        document.body.classList.add("split-custom");
+        var defStreamH=Math.round(W*9/16);
+        defStreamH=Math.max(160, Math.min(defStreamH, Math.round(H*0.62), Math.max(160, H-200)));
+        document.body.style.setProperty("--stream-h", defStreamH+"px");
+        splitEffRatio=(H-defStreamH-SPLIT_DIVIDER)/H;
+        if(dv) dv.setAttribute("aria-valuenow", String(Math.round(splitEffRatio*100)));
         return;
       }
       document.body.classList.add("split-custom");
@@ -6889,13 +7067,14 @@
       var size, total;
       if(splitIsColumn()){
         total=r.height;
-        // swapped stacking puts the chat on top, the stream below
-        size=streamLayout.swapped ? (e.clientY-r.top) : (r.bottom-e.clientY);
+        // the chat's height is measured from the edge it sits on:
+        // stream first (top) -> chat below; stream last -> chat above
+        size=splitStreamFirst() ? (r.bottom-e.clientY) : (e.clientY-r.top);
         size=Math.max(160, Math.min(Math.max(160, total-140), size));
       }else{
         total=r.width;
-        // swapped puts the chat on the left, the stream on the right
-        size=streamLayout.swapped ? (e.clientX-r.left) : (r.right-e.clientX);
+        // stream on the left -> chat on the right, and vice versa
+        size=splitStreamFirst() ? (r.right-e.clientX) : (e.clientX-r.left);
         size=Math.max(SPLIT_MIN_CHAT, Math.min(Math.max(SPLIT_MIN_CHAT, total-SPLIT_MIN_VIDEO-SPLIT_DIVIDER), size));
       }
       if(total>0) streamLayout.ratio=size/total;
@@ -6943,10 +7122,13 @@
 
   function applyStreamLayout(){
     document.body.classList.toggle("stream-mode", streamLayout.on);
-    document.body.classList.toggle("stream-swapped", streamLayout.on && streamLayout.swapped);
-    var sb=$("streamBtn"), wb=$("swapBtn");
+    ["left","right","top","bottom"].forEach(function(p){
+      document.body.classList.toggle("stream-pos-"+p, streamLayout.on && streamLayout.pos===p);
+    });
+    document.body.classList.toggle("stream-vertical", streamLayout.on && (streamLayout.pos==="top" || streamLayout.pos==="bottom"));
+    var sb=$("streamBtn"), ps=$("streamPosSel");
     if(sb) sb.setAttribute("aria-pressed", streamLayout.on?"true":"false");
-    if(wb) wb.disabled=!streamLayout.on;
+    if(ps){ ps.disabled=!streamLayout.on; ps.value=streamLayout.pos; }
     // the focus button's promise changes with the layout: with the
     // split shown it keeps BOTH panes (配信＋コメントのみ表示);
     // comments-only layout keeps the original コメントだけ表示
@@ -6962,14 +7144,14 @@
     // keep the view pinned to the latest comment after the layout change
     if(autoScrollChk.checked) scrollEl.scrollTop=scrollEl.scrollHeight;
   }
-  var streamBtn=$("streamBtn"), swapBtn=$("swapBtn");
+  var streamBtn=$("streamBtn"), streamPosSel=$("streamPosSel");
   if(streamBtn) streamBtn.addEventListener("click", function(){
     streamLayout.on=!streamLayout.on;
     applyStreamLayout();
     saveSettings();
   });
-  if(swapBtn) swapBtn.addEventListener("click", function(){
-    streamLayout.swapped=!streamLayout.swapped;
+  if(streamPosSel) streamPosSel.addEventListener("change", function(){
+    if(["left","right","top","bottom"].indexOf(streamPosSel.value)!==-1) streamLayout.pos=streamPosSel.value;
     applyStreamLayout();
     saveSettings();
   });
