@@ -1712,8 +1712,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.22";
+  var APP_VERSION="3.23";
   var CHANGELOG={
+    "3.23":{
+      features:[],
+      fixes:["チャンネルポイント引き換えの通知が来たり来なかったりするのを直した。同じ人が同じ景品を数秒後にまた引き換えた正規の引き換えを、重複と間違えて消さないようにした（重複とみなす間隔を8秒→3秒に短縮。同じ引き換えが複数経路で届いた場合は今まで通り1回だけ表示）","EventSubの接続まわりを直した。購読の作成に失敗しても接続全体を落とさず、その購読だけを最大4回まで作り直す。権限不足で止まっていた通知は再認証が通ると自動で復帰し、購読が取り消された場合も（権限の取り消しを除き）自動で再接続する。応答のない接続は20秒で作り直す"]
+    },
     "3.22":{
       features:["数字バーの「10分入退室」を「10分入室」と「10分退室」に分けた。それぞれ直近10分以内に入室／退室した人数（同じ人は1人として数えます）で、入室も退室もした人は両方に数えます。どちらも他の数字と同じくクリックで隠せます（「10分入退室」を隠していた場合は、両方とも隠れた状態で始まります）"],
       fixes:[]
@@ -2706,17 +2710,29 @@
      subscription is created with one Helix POST naming that session
      as the transport. Notifications are de-duplicated (Twitch may
      redeliver), and a keepalive watchdog reconnects a session that
-     has gone silent. */
-  var esWs=null, esForChannel="", esAuthNoted=false, esRedeemAuthNoted=false, esFollowAuthNoted=false, esFollowDead=false, esRetryTimer=null,
-      esWatchdogTimer=null, esLastMsgAt=0, esKeepaliveSec=10, esUrl="",
+     has gone silent. Subscription creation is resilient: a 409
+     counts as success, other failures retry that one subscription
+     (up to 4 times) without dropping the socket, feeds stopped by a
+     401/403 are re-created once re-auth succeeds, a revocation other
+     than authorization_revoked reconnects like a dropped socket,
+     and a socket that never sends session_welcome is rebuilt after
+     20 s. */
+  var esWs=null, esForChannel="", esAuthNoted=false, esRedeemAuthNoted=false, esFollowAuthNoted=false, esFollowDead=false, esAdsDead=false, esRedeemDead=false, esRetryTimer=null,
+      esWatchdogTimer=null, esWelcomeTimer=null, esLastMsgAt=0, esKeepaliveSec=10, esUrl="",
+      esSessionId="", // session id from session_welcome ("" until it arrives)
+      esSubActive={}, // subscription key -> true once created (202/409) on the live session
+      esSubTimers={}, // subscription key -> pending retry timer
       esSeenAds={}, // message id / started_at key -> ms shown (dedupe)
-      esSeenRedeems={}, // redemption id -> ms shown (EventSub redelivery dedupe)
+      esSeenRedeems={}, // redemption id -> ms shown (EventSub redelivery dedupe; kept all session, see handleRedemptionEvent)
       esSeenFollows={}; // follower user id -> ms shown (EventSub redelivery dedupe)
   function stopEventSub(){
     if(esRetryTimer){ clearTimeout(esRetryTimer); esRetryTimer=null; }
     if(esWatchdogTimer){ clearInterval(esWatchdogTimer); esWatchdogTimer=null; }
+    if(esWelcomeTimer){ clearTimeout(esWelcomeTimer); esWelcomeTimer=null; }
+    for(var tk in esSubTimers){ clearTimeout(esSubTimers[tk]); }
+    esSubTimers={};
     if(esWs){ try{ esWs.onclose=null; esWs.close(); }catch(e){} esWs=null; }
-    esForChannel=""; esUrl="";
+    esForChannel=""; esUrl=""; esSessionId=""; esSubActive={};
   }
   function maybeStartEventSub(){
     if(!isAuthed || !auth.token || !channel) return;
@@ -2736,6 +2752,14 @@
     var sock;
     try{ sock=new WebSocket(url); }catch(e){ esForChannel=""; return; }
     esWs=sock; esLastMsgAt=Date.now();
+    esSessionId=""; esSubActive={};
+    // zombie guard: a socket that never delivers session_welcome is
+    // rebuilt after 20 s (closing it runs the normal reconnect path)
+    if(esWelcomeTimer) clearTimeout(esWelcomeTimer);
+    esWelcomeTimer=setTimeout(function(){
+      esWelcomeTimer=null;
+      if(esWs===sock && !esSessionId){ try{ sock.close(); }catch(e){} }
+    }, 20000);
     if(esWatchdogTimer) clearInterval(esWatchdogTimer);
     esWatchdogTimer=setInterval(function(){
       if(esWs!==sock) return;
@@ -2750,8 +2774,11 @@
       var j; try{ j=JSON.parse(ev.data); }catch(e){ return; }
       var meta=j.metadata||{}, payload=j.payload||{};
       if(meta.message_type==="session_welcome"){
+        if(esWelcomeTimer){ clearTimeout(esWelcomeTimer); esWelcomeTimer=null; }
         var sess=payload.session||{};
         if(typeof sess.keepalive_timeout_seconds==="number" && sess.keepalive_timeout_seconds>0) esKeepaliveSec=sess.keepalive_timeout_seconds;
+        esSessionId=sess.id||"";
+        esSubActive={};
         if(sess.id){ subscribeAdBreak(sess.id, sock); subscribeRedemptions(sess.id, sock); subscribeStreamEvents(sess.id, sock); subscribeFollows(sess.id, sock); }
         return;
       }
@@ -2764,7 +2791,16 @@
         if(ru){ esUrl=ru; try{ sock.close(); }catch(e){} }
         return;
       }
-      if(meta.message_type==="revocation"){ stopEventSub(); return; }
+      if(meta.message_type==="revocation"){
+        var rStatus=(payload.subscription && payload.subscription.status)||"";
+        // the token itself was revoked: stop until re-auth (which
+        // restarts the feeds via reviveEventSubFeeds). Any other
+        // revocation is NOT a silent stop: reconnect exactly like a
+        // dropped socket, so the subscriptions are re-created.
+        if(rStatus==="authorization_revoked"){ stopEventSub(); return; }
+        try{ sock.close(); }catch(e){}
+        return;
+      }
       if(meta.message_type!=="notification") return;
       if(!payload.subscription) return;
       var evt=payload.event||{};
@@ -2801,6 +2837,12 @@
       if(esWs!==sock) return;
       esWs=null;
       if(esWatchdogTimer){ clearInterval(esWatchdogTimer); esWatchdogTimer=null; }
+      if(esWelcomeTimer){ clearTimeout(esWelcomeTimer); esWelcomeTimer=null; }
+      // pending per-subscription retries belong to the dead session;
+      // the new session re-subscribes everything on its welcome
+      for(var tk in esSubTimers){ clearTimeout(esSubTimers[tk]); }
+      esSubTimers={};
+      esSessionId=""; esSubActive={};
       var ch=esForChannel; esForChannel="";
       // socket dropped (or a session_reconnect move): reconnect while
       // we are still logged in and watching that same own channel.
@@ -2812,83 +2854,89 @@
     };
     sock.onerror=function(){ try{ sock.close(); }catch(e){} };
   }
-  function subscribeAdBreak(sessionId, sock){
+  /* Create ONE EventSub subscription on the live session.
+     - 202: created. 409: an identical subscription is already
+       active — counts as success; the socket is never dropped.
+     - 401/403: the token lacks the scope (or is no longer valid):
+       onAuthFail marks ONLY this feed auth-dead and says so once;
+       the feed is revived by reviveEventSubFeeds() when re-auth
+       succeeds. No retry meanwhile.
+     - anything else (5xx, network error): retry ONLY this
+       subscription, up to 4 times with a growing wait, keeping the
+       socket (and the other feeds sharing it) up. */
+  function esSubscribe(key, type, version, condition, sessionId, sock, attempt, onAuthFail){
+    if(esWs!==sock || esSessionId!==sessionId) return; // stale session
     fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
       method:"POST",
       headers:{ "Client-Id":auth.clientId, "Authorization":"Bearer "+auth.token, "Content-Type":"application/json" },
       body:JSON.stringify({
-        type:"channel.ad_break.begin", version:"1",
-        condition:{ broadcaster_user_id:auth.userId },
+        type:type, version:version,
+        condition:condition,
         transport:{ method:"websocket", session_id:sessionId }
       })
     }).then(function(r){
-      if(r.status===202 || r.status===409) return; // subscribed (409: one already exists)
-      if(r.status===403){
+      if(esWs!==sock || esSessionId!==sessionId) return; // stale session
+      if(r.status===202 || r.status===409){ esSubActive[key]=true; return; }
+      if(r.status===401 || r.status===403){ if(onAuthFail) onAuthFail(); return; }
+      esRetrySub(key, type, version, condition, sessionId, sock, attempt, onAuthFail);
+    }).catch(function(){
+      if(esWs!==sock || esSessionId!==sessionId) return; // stale session
+      esRetrySub(key, type, version, condition, sessionId, sock, attempt, onAuthFail);
+    });
+  }
+  function esRetrySub(key, type, version, condition, sessionId, sock, attempt, onAuthFail){
+    if(attempt>=4) return; // already retried 4 times; the next session tries again
+    if(esSubTimers[key]) clearTimeout(esSubTimers[key]);
+    var waits=[3000, 6000, 12000, 24000];
+    esSubTimers[key]=setTimeout(function(){
+      delete esSubTimers[key];
+      esSubscribe(key, type, version, condition, sessionId, sock, attempt+1, onAuthFail);
+    }, waits[attempt]||24000);
+  }
+  function subscribeAdBreak(sessionId, sock){
+    if(esAdsDead || esSubActive.ads) return;
+    esSubscribe("ads", "channel.ad_break.begin", "1",
+      { broadcaster_user_id:auth.userId }, sessionId, sock, 0, function(){
         // the saved token predates the channel:read:ads scope. Say so
         // once and leave the connection up (the rest of the viewer
         // keeps working, and the redemption subscription sharing this
-        // connection may still be fine).
+        // connection may still be fine). Revived on re-auth.
+        esAdsDead=true;
         if(!esAuthNoted){
           esAuthNoted=true;
           addSystem("広告の長さを表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、「① 許可ページを開く」を押してください。許可するとこのページに戻って、自動で再接続します。", true);
         }
-        return;
-      }
-      // any other failure: drop the socket so the retry path starts a
-      // fresh session and tries the subscription again
-      try{ sock.close(); }catch(e){}
-    }).catch(function(){ try{ sock.close(); }catch(e){} });
+      });
   }
   function subscribeRedemptions(sessionId, sock){
-    fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
-      method:"POST",
-      headers:{ "Client-Id":auth.clientId, "Authorization":"Bearer "+auth.token, "Content-Type":"application/json" },
-      body:JSON.stringify({
-        type:"channel.channel_points_custom_reward_redemption.add", version:"1",
-        condition:{ broadcaster_user_id:auth.userId },
-        transport:{ method:"websocket", session_id:sessionId }
-      })
-    }).then(function(r){
-      if(r.status===202 || r.status===409) return; // subscribed (409: one already exists)
-      if(r.status===403){
+    if(esRedeemDead || esSubActive.redeem) return;
+    esSubscribe("redeem", "channel.channel_points_custom_reward_redemption.add", "1",
+      { broadcaster_user_id:auth.userId }, sessionId, sock, 0, function(){
         // the saved token predates the channel:read:redemptions
         // scope. Say so once (the IRC path keeps showing input
         // redemptions meanwhile) and leave the connection up: the
         // ad-break subscription sharing it may still be fine. The
         // re-auth this message asks for goes through gateStartAuth(),
         // which passes force_verify=true so Twitch actually shows
-        // the consent screen and grants the new scope.
+        // the consent screen and grants the new scope. Revived on
+        // re-auth (reviveEventSubFeeds).
+        esRedeemDead=true;
         if(!esRedeemAuthNoted){
           esRedeemAuthNoted=true;
           addSystem("文字入力のない引き換えも表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、「① 許可ページを開く」を押してください。許可するとこのページに戻って、自動で再接続します（それまでは、文字入力つきの引き換えだけが表示されます）。", true);
         }
-        return;
-      }
-      // any other failure: drop the socket so the retry path starts a
-      // fresh session and tries the subscription again
-      try{ sock.close(); }catch(e){}
-    }).catch(function(){ try{ sock.close(); }catch(e){} });
+      });
   }
   function subscribeStreamEvents(sessionId, sock){
     // stream.online / stream.offline need no extra scope (the token
     // already belongs to the broadcaster — this connection only runs
-    // on the own channel). A failure here must NOT drop the shared
-    // socket the way the redemption/ad subscriptions do: the ~30 s
-    // poll still detects the same transitions, just slower.
-    ["stream.online", "stream.offline"].forEach(function(type){
-      fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
-        method:"POST",
-        headers:{ "Client-Id":auth.clientId, "Authorization":"Bearer "+auth.token, "Content-Type":"application/json" },
-        body:JSON.stringify({
-          type:type, version:"1",
-          condition:{ broadcaster_user_id:auth.userId },
-          transport:{ method:"websocket", session_id:sessionId }
-        })
-      }).then(function(r){
-        if(r.status===202 || r.status===409) return; // subscribed (409: one already exists)
-        // otherwise: leave the connection up; the poll covers it
-      }).catch(function(){ /* leave the connection up; the poll covers it */ });
-    });
+    // on the own channel). A failure retries via esSubscribe and
+    // never drops the shared socket: the ~30 s poll still detects
+    // the same transitions, just slower.
+    if(!esSubActive.online) esSubscribe("online", "stream.online", "1",
+      { broadcaster_user_id:auth.userId }, sessionId, sock, 0, null);
+    if(!esSubActive.offline) esSubscribe("offline", "stream.offline", "1",
+      { broadcaster_user_id:auth.userId }, sessionId, sock, 0, null);
   }
   function subscribeFollows(sessionId, sock){
     // channel.follow (version 2): the condition names the broadcaster
@@ -2898,29 +2946,34 @@
     // moderator:read:followers scope. A 401/403 means the saved token
     // predates that scope: stop ONLY this feed (the redemption / ad
     // subscriptions sharing the socket keep working), say so once,
-    // and never retry it on later sessions.
-    if(esFollowDead) return;
-    fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
-      method:"POST",
-      headers:{ "Client-Id":auth.clientId, "Authorization":"Bearer "+auth.token, "Content-Type":"application/json" },
-      body:JSON.stringify({
-        type:"channel.follow", version:"2",
-        condition:{ broadcaster_user_id:auth.userId, moderator_user_id:auth.userId },
-        transport:{ method:"websocket", session_id:sessionId }
-      })
-    }).then(function(r){
-      if(r.status===202 || r.status===409) return; // subscribed (409: one already exists)
-      if(r.status===401 || r.status===403){
+    // and revive it when re-auth succeeds (reviveEventSubFeeds).
+    if(esFollowDead || esSubActive.follow) return;
+    esSubscribe("follow", "channel.follow", "2",
+      { broadcaster_user_id:auth.userId, moderator_user_id:auth.userId }, sessionId, sock, 0, function(){
         esFollowDead=true;
         if(!esFollowAuthNoted){
           esFollowAuthNoted=true;
           addSystem("フォロー通知を表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、「① 許可ページを開く」を押してください。許可するとこのページに戻って、自動で再接続します。", true);
         }
-        return;
-      }
-      // any other failure: leave the connection up; the follow feed
-      // is retried on the next EventSub session
-    }).catch(function(){ /* leave the connection up */ });
+      });
+  }
+  /* Re-auth succeeded (validateToken): feeds that stopped on a
+     401/403 get another chance with the fresh token. If the EventSub
+     socket is still open, create just the missing subscriptions on
+     the live session instead of waiting for a reconnect; with no
+     socket at all, start one as before. */
+  function reviveEventSubFeeds(){
+    esAdsDead=false; esRedeemDead=false; esFollowDead=false;
+    if(!isAuthed || !auth.token || !channel || channel!==auth.user) return;
+    if(esWs && esForChannel===channel && esSessionId){
+      var sock=esWs, sid=esSessionId;
+      if(!esSubActive.ads) subscribeAdBreak(sid, sock);
+      if(!esSubActive.redeem) subscribeRedemptions(sid, sock);
+      subscribeStreamEvents(sid, sock);
+      if(!esSubActive.follow) subscribeFollows(sid, sock);
+    } else if(!esWs){
+      maybeStartEventSub();
+    }
   }
   function handleFollowEvent(evt, meta){
     var login=(evt.user_login||"").toLowerCase();
@@ -2946,12 +2999,18 @@
     var rw=evt.reward||{};
     var ts=Date.parse(evt.redeemed_at||""); if(isNaN(ts)) ts=Date.now();
     // EventSub delivery is at-least-once: the same redemption (same
-    // redemption id / message id) may be delivered twice — show once.
+    // redemption id / message id) may be delivered twice — possibly
+    // again after a reconnect — so ids are kept for the whole
+    // session and a redelivery is dropped no matter how much time
+    // has passed (only a size cap keeps the map bounded).
     var dedupeKey=evt.id||(meta && meta.message_id)||"";
     var now=Date.now();
-    for(var k in esSeenRedeems){ if(now-esSeenRedeems[k]>10*60*1000) delete esSeenRedeems[k]; }
     if(dedupeKey && esSeenRedeems[dedupeKey]) return;
-    if(dedupeKey) esSeenRedeems[dedupeKey]=now;
+    if(dedupeKey){
+      esSeenRedeems[dedupeKey]=now;
+      var rKeys=Object.keys(esSeenRedeems);
+      if(rKeys.length>5000){ for(var ri=0;ri<2500;ri++) delete esSeenRedeems[rKeys[ri]]; }
+    }
     // the payload knows the title and cost: seed the reward list so
     // the row (and any later IRC row for this reward) shows them
     if(rw.id && rw.title) rewardTitles[rw.id]={ title:rw.title, cost:(typeof rw.cost==="number" ? rw.cost : null) };
@@ -3424,14 +3483,19 @@
      The same redemption can arrive via two sources (an input reward on
      the broadcaster's own channel comes via both IRC and EventSub), so
      claimRedemption() lets only the first source within a few seconds
-     show the row. */
+     show the row. The window is 3 s: just wide enough to merge the
+     same event arriving via two sources. It used to be 8 s, which
+     silently swallowed a genuine repeat redemption when the same
+     person redeemed the same reward a few seconds later. (The
+     EventSub source additionally dedupes by the redemption's own id,
+     kept for the whole session — see handleRedemptionEvent.) */
   var recentRedemptions={}; // "login|rewardId" -> ms when the row was shown
   function claimRedemption(loginKey, rewardKey, tsMs){
     var now=tsMs||Date.now();
     for(var k in recentRedemptions){ if(now-recentRedemptions[k]>30000) delete recentRedemptions[k]; }
     if(!rewardKey) return false;
     var key=loginKey+"|"+rewardKey;
-    if(recentRedemptions[key] && now-recentRedemptions[key]<8000 && now-recentRedemptions[key]>-8000) return true;
+    if(recentRedemptions[key] && now-recentRedemptions[key]<3000 && now-recentRedemptions[key]>-3000) return true;
     recentRedemptions[key]=now;
     return false;
   }
@@ -5355,7 +5419,7 @@
         updateAuthUI();
         saveLogin(); // remember for next time (this browser only)
         loadBadgeArt(); // token/Client ID may only have become known now
-        maybeStartEventSub(); // own-channel EventSub feeds (redemptions + ad breaks + follows) may only be startable now
+        reviveEventSubFeeds(); // own-channel EventSub feeds may only be startable now — and feeds stopped by a 401/403 revive on the fresh token, even while the socket is open
         if(autoConnect && !isAuthed) connect();
         return true;
       })
