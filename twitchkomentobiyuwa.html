@@ -882,7 +882,7 @@
       </div>
       <p class="gate-err" id="gateBlockedMsg" role="status" aria-live="polite"></p>
     </div>
-    <p class="gate-version" id="gateVersionLabel">WEB版 v3.4</p>
+    <p class="gate-version" id="gateVersionLabel">WEB版 v3.5</p>
   </div>
 </div>
 
@@ -890,7 +890,7 @@
   <div class="brand">
     <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="#9146ff" d="M4.3 1.5 1.8 6.1v15.4h6.1v2.5h2.9l2.4-2.5h3.9L21.9 17V1.5H4.3zm15.6 14.3-2.8 2.9h-5.2l-2.2 2.2v-2.2H5.6V3.9h14.3v11.9zM17 7.1h-1.9v5.4H17V7.1zm-5.1 0H10v5.4h1.9V7.1z"/></svg>
     <h1>Twitchコメントビューワー</h1>
-    <span class="version-tag" id="versionLabel">WEB版 v3.4</span>
+    <span class="version-tag" id="versionLabel">WEB版 v3.5</span>
   </div>
   <div class="connect">
     <div class="channel-wrap">
@@ -1214,10 +1214,29 @@
         <button class="mini-btn" id="sndStreakFileDel" type="button" style="display:none">音源を消す</button>
       </div>
     </div>
+    <div class="sound-kind">
+      <div class="sound-kind-head">
+        <label><input type="checkbox" id="sndAdOn" /> 広告が流れたときの音</label>
+        <button class="mini-btn" id="sndAdTest" type="button">▶ テスト再生</button>
+      </div>
+      <div class="sound-kind-ctl">
+        <label>音の種類
+          <select id="sndAdPreset" aria-label="広告の音の種類"></select>
+        </label>
+        <label>音量
+          <input type="range" id="sndAdVol" min="0" max="100" step="1" value="10" aria-label="広告の音量" />
+          <span id="sndAdVolVal">10%</span>
+        </label>
+        <label class="mini-btn" for="sndAdFile">自分の音源ファイルを選ぶ</label>
+        <input type="file" id="sndAdFile" accept="audio/*" hidden />
+        <span class="sound-file-name" id="sndAdFileName">未選択</span>
+        <button class="mini-btn" id="sndAdFileDel" type="button" style="display:none">音源を消す</button>
+      </div>
+    </div>
     <div class="sound-actions">
       <button class="mini-btn" id="soundSwapBtn" type="button">⇄ 2つの音を入れ替える</button>
     </div>
-    <p class="badge-note">イベントごとに別々の音が鳴ります。音の種類・音量はそれぞれ変えられます（音量の初期値は全て10%です）。「自分の音源ファイル」を選ぶと、好きな音声ファイル（mp3など）をそのまま使えます。設定は保存され、次回開いたときもそのままです（大きなファイルは保存できないことがあり、その場合は開いている間だけ有効です）。過去コメントや、一時停止を解除したときの古いコメントでは鳴りません。サブスク／ギフト／連続視聴の音は、ツールバーの「通知」がONのときだけ鳴ります。</p>
+    <p class="badge-note">イベントごとに別々の音が鳴ります。音の種類・音量はそれぞれ変えられます（音量の初期値は全て10%です）。「自分の音源ファイル」を選ぶと、好きな音声ファイル（mp3など）をそのまま使えます。設定は保存され、次回開いたときもそのままです（大きなファイルは保存できないことがあり、その場合は開いている間だけ有効です）。過去コメントや、一時停止を解除したときの古いコメントでは鳴りません。サブスク／ギフト／連続視聴／広告の音は、ツールバーの「通知」がONのときだけ鳴ります。</p>
     </div>
   </div>
 </div>
@@ -1401,7 +1420,7 @@
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
   <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「⇄ 左右入れ替え」で左右を入れ替えられます。選んだ並びは保存されます）。2つの間の仕切りはドラッグで動かせて幅の比率を変えられ、比率も保存されます。初期比率は配信画面が16:9に収まる幅（画面が小さいときはコメント欄の幅を優先）で、仕切りをダブルクリックすると初期比率に戻ります。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
   <span>ツールバーの「🔊 読み上げ」をONにすると、新しく届いたコメントを音声で読み上げます。過去コメントや入退室・引き換えなどのイベント行は読みません。長いコメントは切り詰め、読み上げが溜まったら古いものから捨てます。「リスナーごとに声を変える」をONにすると、名前から決まる声で読み分け、同じ人はいつも同じ声になります。読み上げ方法は「ブラウザの声」と「VOICEVOX」から選べます。VOICEVOXを選ぶと、PCで起動している無料のVOICEVOXの声（ずんだもん等）で読み上げます（声のデータはVOICEVOX側のものを使い、このページには含まれません）。話者は読み上げ設定の「話者リストを取得」から選べ、初期値は、あれば ずんだもん（ノーマル）です。ブラウザ版でVOICEVOXにつなぐには、初回だけVOICEVOX側の許可設定が必要です：VOICEVOXを起動したままブラウザで http://127.0.0.1:50021/setting を開き、「Allow Origin」にこのページのアドレス（https://kiuyoshida.github.io）を入れて、CORS Policy Modeは localapps のまま、VOICEVOXを再起動してください。そのあと「話者リストを取得」を押すと話者が選べます（読み上げ設定内の「つながらないときは」にも同じ手順があります）</span>
-  <span id="footerVersion">ブラウザ版 v3.4（WEB公開版）</span>
+  <span id="footerVersion">ブラウザ版 v3.5（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1431,8 +1450,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.4";
+  var APP_VERSION="3.5";
   var CHANGELOG={
+    "3.5":{
+      features:["広告が流れたとき、コメント欄に「何秒の広告が流れたか」を表示するようにした（自分のチャンネルでログイン中のときだけ。広告の情報はTwitch公式のイベントで受け取ります）"],
+      fixes:["広告表示のために権限が1つ増えたので、次に開いたとき再認証（許可のやり直し）をお願いすることがあります"]
+    },
     "3.4":{
       features:["WEB版のバージョンを、タイトル横とログイン画面に小さく表示するようにした"],
       fixes:[]
@@ -1574,7 +1597,8 @@
   }
   /* sound effects: separate settings per event kind — the channel-first
      (★ 初コメ) and day-first (今日初) comment sounds, plus sub/resub,
-     sub gift, bits, channel-point redemption and watch streak. preset
+     sub gift, bits, channel-point redemption, watch streak and ad
+     break. preset
      is a built-in synth sound id, or "custom" for a user-picked audio
      file (whose data is stored separately — see the sound section
      below). The default volume for every kind is 10%. Persisted with
@@ -1586,9 +1610,10 @@
     gift:{ on:true, preset:"bell", vol:10 },
     bits:{ on:true, preset:"coin", vol:10 },
     redeem:{ on:true, preset:"beep2", vol:10 },
-    streak:{ on:true, preset:"rising", vol:10 }
+    streak:{ on:true, preset:"rising", vol:10 },
+    ad:{ on:true, preset:"notify", vol:10 }
   };
-  var SOUND_KIND_IDS=["ever","today","sub","gift","bits","redeem","streak"];
+  var SOUND_KIND_IDS=["ever","today","sub","gift","bits","redeem","streak","ad"];
   /* text-to-speech (読み上げ): new live comments read aloud. on =
      master switch (default OFF), name = read the commenter's name
      too, vary = give each listener their own voice (picked from the
@@ -2053,6 +2078,138 @@
       }
     };
     sock.onerror=function(){ try{ sock.close(); }catch(e){} };
+  }
+
+  /* ---------- ad breaks via EventSub (own channel) ----------
+     Neither IRC chat nor the redemption PubSub topic carries any
+     signal when a commercial break runs, so the ad rows come from
+     Twitch's official EventSub feed instead: the
+     channel.ad_break.begin notification states the moment the break
+     started and its exact length (duration_seconds), which is
+     precisely what the row shows. Subscribing requires the
+     channel:read:ads scope on a token belonging to the channel owner,
+     so — exactly like the redemption feed above — this only runs
+     while logged in and watching your own channel. The connection is
+     a plain WebSocket to eventsub.wss.twitch.tv: the session_welcome
+     message hands over a session id, and the subscription itself is
+     created with one Helix POST naming that session as the transport.
+     Notifications are de-duplicated by message id (Twitch may
+     redeliver), and a keepalive watchdog reconnects a session that
+     has gone silent. */
+  var esWs=null, esForChannel="", esAuthNoted=false, esRetryTimer=null,
+      esWatchdogTimer=null, esLastMsgAt=0, esKeepaliveSec=10, esUrl="",
+      esSeenAds={}; // message id / started_at key -> ms shown (dedupe)
+  function stopAdEventSub(){
+    if(esRetryTimer){ clearTimeout(esRetryTimer); esRetryTimer=null; }
+    if(esWatchdogTimer){ clearInterval(esWatchdogTimer); esWatchdogTimer=null; }
+    if(esWs){ try{ esWs.onclose=null; esWs.close(); }catch(e){} esWs=null; }
+    esForChannel=""; esUrl="";
+  }
+  function maybeStartAdEventSub(){
+    if(!isAuthed || !auth.token || !channel) return;
+    if(channel!==auth.user) return; // the ads topic only accepts the channel owner's token
+    if(esWs && esForChannel===channel) return;
+    if(!auth.userId){
+      // token not validated yet in this session: validate, then retry
+      validateToken(false).then(function(ok){ if(ok) maybeStartAdEventSub(); });
+      return;
+    }
+    var url=esUrl||"wss://eventsub.wss.twitch.tv/ws"; // keep: stopAdEventSub() clears esUrl
+    stopAdEventSub();
+    esForChannel=channel;
+    connectAdEventSub(url);
+  }
+  function connectAdEventSub(url){
+    var sock;
+    try{ sock=new WebSocket(url); }catch(e){ esForChannel=""; return; }
+    esWs=sock; esLastMsgAt=Date.now();
+    if(esWatchdogTimer) clearInterval(esWatchdogTimer);
+    esWatchdogTimer=setInterval(function(){
+      if(esWs!==sock) return;
+      // Twitch sends a keepalive at least every keepalive_timeout
+      // seconds; silence well beyond that means the session is dead
+      if(Date.now()-esLastMsgAt > (esKeepaliveSec+15)*1000){
+        try{ sock.close(); }catch(e){}
+      }
+    }, 5000);
+    sock.onmessage=function(ev){
+      esLastMsgAt=Date.now();
+      var j; try{ j=JSON.parse(ev.data); }catch(e){ return; }
+      var meta=j.metadata||{}, payload=j.payload||{};
+      if(meta.message_type==="session_welcome"){
+        var sess=payload.session||{};
+        if(typeof sess.keepalive_timeout_seconds==="number" && sess.keepalive_timeout_seconds>0) esKeepaliveSec=sess.keepalive_timeout_seconds;
+        if(sess.id) subscribeAdBreak(sess.id, sock);
+        return;
+      }
+      if(meta.message_type==="session_reconnect"){
+        // Twitch asks us to move to a fresh URL; closing this socket
+        // runs the onclose path, which reconnects to esUrl. The
+        // session (and its subscriptions) survives the move — the
+        // re-subscribe on the new welcome just answers 409.
+        var ru=payload.session && payload.session.reconnect_url;
+        if(ru){ esUrl=ru; try{ sock.close(); }catch(e){} }
+        return;
+      }
+      if(meta.message_type==="revocation"){ stopAdEventSub(); return; }
+      if(meta.message_type!=="notification") return;
+      if(!payload.subscription || payload.subscription.type!=="channel.ad_break.begin") return;
+      var evt=payload.event||{};
+      var key=meta.message_id||((evt.started_at||"")+"|"+(evt.duration_seconds||""));
+      var now=Date.now();
+      for(var k in esSeenAds){ if(now-esSeenAds[k]>10*60*1000) delete esSeenAds[k]; }
+      if(key && esSeenAds[key]) return; // redelivery of the same break
+      if(key) esSeenAds[key]=now;
+      showAdBreak(parseInt(evt.duration_seconds||"",10), !!evt.is_automatic);
+    };
+    sock.onclose=function(){
+      if(esWs!==sock) return;
+      esWs=null;
+      if(esWatchdogTimer){ clearInterval(esWatchdogTimer); esWatchdogTimer=null; }
+      var ch=esForChannel; esForChannel="";
+      // socket dropped (or a session_reconnect move): reconnect while
+      // we are still logged in and watching that same own channel.
+      // disconnect() / the IRC close path cancel this via
+      // stopAdEventSub() clearing the retry timer.
+      if(ch && channel===ch && isAuthed && !manualDisconnect){
+        esRetryTimer=setTimeout(maybeStartAdEventSub, 2000);
+      }
+    };
+    sock.onerror=function(){ try{ sock.close(); }catch(e){} };
+  }
+  function subscribeAdBreak(sessionId, sock){
+    fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
+      method:"POST",
+      headers:{ "Client-Id":auth.clientId, "Authorization":"Bearer "+auth.token, "Content-Type":"application/json" },
+      body:JSON.stringify({
+        type:"channel.ad_break.begin", version:"1",
+        condition:{ broadcaster_user_id:auth.userId },
+        transport:{ method:"websocket", session_id:sessionId }
+      })
+    }).then(function(r){
+      if(r.status===202 || r.status===409) return; // subscribed (409: one already exists)
+      if(r.status===403){
+        // the saved token predates the channel:read:ads scope. Say so
+        // once and stop (the rest of the viewer keeps working).
+        if(!esAuthNoted){
+          esAuthNoted=true;
+          addSystem("広告の長さを表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、「① 許可ページを開く」を押してください。許可するとこのページに戻って、自動で再接続します。", true);
+        }
+        stopAdEventSub();
+        return;
+      }
+      // any other failure: drop the socket so the retry path starts a
+      // fresh session and tries the subscription again
+      try{ sock.close(); }catch(e){}
+    }).catch(function(){ try{ sock.close(); }catch(e){} });
+  }
+  function showAdBreak(durSec, isAutomatic){
+    if(!noticeChk.checked) return; // ad rows follow the 通知 toggle, like subs/raids
+    var text;
+    if(!isNaN(durSec) && durSec>0) text="広告が流れました（"+durSec+" 秒の広告"+(isAutomatic?"・自動で開始":"")+"）";
+    else text="広告が流れました"+(isAutomatic?"（自動で開始）":"");
+    addNotice("広告", text);
+    playKindSound("ad", false);
   }
 
   function badgeImageFor(setId, ver){
@@ -2969,7 +3126,7 @@
   function connect(){
     var ch=parseChannel(channelInput.value);
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
-    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopRedemptionPubSub(); setStat("viewer", "—"); setStat("views", "—"); }
+    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopRedemptionPubSub(); stopAdEventSub(); setStat("viewer", "—"); setStat("views", "—"); }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
     syncStreamEmbed(); // point the stream pane (if shown) at this channel
     readAuthInputs();
@@ -3002,7 +3159,7 @@
     };
     ws.onerror=function(){ setStatus("err","接続エラーが発生しました"); };
     ws.onclose=function(){
-      ws=null; stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopRedemptionPubSub(); isAuthed=false; updateAuthUI();
+      ws=null; stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopRedemptionPubSub(); stopAdEventSub(); isAuthed=false; updateAuthUI();
       connectBtn.disabled=false;
       if(manualDisconnect){ disconnectBtn.disabled=true; setStatus("","切断しました"); return; }
       disconnectBtn.disabled=false; // cancels the pending auto-reconnect
@@ -3018,7 +3175,7 @@
       try{ ws.onclose=null; ws.close(); }catch(e){}
       ws=null;
     }
-    stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopRedemptionPubSub();
+    stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopRedemptionPubSub(); stopAdEventSub();
     if(!silent){
       manualDisconnect=true; isAuthed=false; clearStreamTitle(); updateAuthUI();
       setStat("viewer", "—");
@@ -3045,6 +3202,7 @@
         loadBadgeArt();
         loadRewardTitles();
         maybeStartRedemptionPubSub();
+        maybeStartAdEventSub();
         break;
       case "PRIVMSG":
         if(paused){ pending.push(m); if(pending.length>500) pending.shift(); }
@@ -3216,7 +3374,7 @@
   }
 
   /* ---------- auth (optional login) ---------- */
-  var SCOPES="chat:read chat:edit moderator:read:chatters moderator:manage:chat_messages moderator:manage:banned_users channel:manage:broadcast user:read:subscriptions channel:read:redemptions";
+  var SCOPES="chat:read chat:edit moderator:read:chatters moderator:manage:chat_messages moderator:manage:banned_users channel:manage:broadcast user:read:subscriptions channel:read:redemptions channel:read:ads";
   function stripToken(t){ return (t||"").trim().replace(/^oauth:/i,""); }
   /* ---------- login persistence (this browser only) ---------- */
   var LS_KEY="twitchViewerLogin.v1";
@@ -3309,6 +3467,7 @@
         saveLogin(); // remember for next time (this browser only)
         loadBadgeArt(); // token/Client ID may only have become known now
         maybeStartRedemptionPubSub(); // own-channel redemption feed may only be startable now
+        maybeStartAdEventSub(); // own-channel ad-break feed likewise
         if(autoConnect && !isAuthed) connect();
         return true;
       })
@@ -3915,8 +4074,8 @@
     else if(firstFlags.firstToday) playKindSound("today", false);
   }
   /* ----- sound settings panel wiring ----- */
-  var SOUND_PREFIX={ ever:"sndEver", today:"sndToday", sub:"sndSub", gift:"sndGift", bits:"sndBits", redeem:"sndRedeem", streak:"sndStreak" };
-  var SOUND_DEFAULT_PRESET={ ever:"fanfare", today:"chime", sub:"chime", gift:"bell", bits:"coin", redeem:"beep2", streak:"rising" };
+  var SOUND_PREFIX={ ever:"sndEver", today:"sndToday", sub:"sndSub", gift:"sndGift", bits:"sndBits", redeem:"sndRedeem", streak:"sndStreak", ad:"sndAd" };
+  var SOUND_DEFAULT_PRESET={ ever:"fanfare", today:"chime", sub:"chime", gift:"bell", bits:"coin", redeem:"beep2", streak:"rising", ad:"notify" };
   function soundEls(kind){
     var p = SOUND_PREFIX[kind] || "sndEver";
     return {
