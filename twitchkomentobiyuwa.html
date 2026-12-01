@@ -1704,8 +1704,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.18";
+  var APP_VERSION="3.19";
   var CHANGELOG={
+    "3.19":{
+      features:["入退室の表示で、まだコメントしていない人など表示名が分からなかった人も、Twitchから表示名を取得して名前で出すようにした（取れた名前は、既に出ているその人の入退室の行にも反映されます）"],
+      fixes:[]
+    },
     "3.18":{
       features:["参加者リストの名前の横に、その人のプロフィール画像（サムネ）を表示するようにした（取得できないときは頭文字のタイル）","入退室の表示で、Twitchの表示名が分かる人はログインIDではなく表示名で出すようにした","「配信＋コメント」の配信画面の位置に「上」と「下」を追加した（左・右・上・下から選べます。上下のときも仕切りをドラッグして高さを変えられます）","接続時に読み込む過去分に、その配信が始まってから接続するまでの間に贈られたサブスク・サブギフト・ビッツ・連続視聴・チャンネルポイント引き換え（文字入力のあるもの）も、コメントと時系列で一緒に表示するようにした（配信開始より前の分は含みません）"],
       fixes:[]
@@ -1851,9 +1855,12 @@
      the name shown for them comes from what the viewer has learned
      elsewhere: the display name on the person's comments and notices
      (noteDisplayName, called from addChat / handleUserNotice), the
-     chatters API, or the lifetime record. Keys stay logins; only the
-     label changes, and rows already on screen are relabelled when a
-     name is learned later (refreshJoinNames). */
+     chatters API, or the lifetime record. When none of those knows
+     the person yet (they have not commented), the JOIN / PART handler
+     also asks Twitch's public GraphQL for the display name
+     (ensureDisplayName, next to the avatar lookup below). Keys stay
+     logins; only the label changes, and rows already on screen are
+     relabelled when a name is learned later (refreshJoinNames). */
   var displayNames={}; // login(lower) -> Twitch display name
   function noteDisplayName(loginKey, name){
     if(!loginKey || !name) return;
@@ -2994,6 +3001,66 @@
     pumpAvatarQueue();
   }
 
+  /* ---------- display-name lookup for join/part ----------
+     When a JOIN / PART arrives for someone whose display name is not
+     known yet (they have not commented), fetch it from the same
+     no-login GraphQL route as the profile images above
+     (user.displayName). Each login is looked up at most once per
+     session — hits and misses are both cached in dnLookedUp — and the
+     queue is drained gradually (at most 2 in flight, with a pause
+     between starts) so a raid arriving all at once does not fire a
+     burst of requests. A name that comes back is fed to
+     noteDisplayName, which relabels that person's join/part rows
+     already on screen (chat column and panel alike). A failed lookup,
+     or a display name identical to the login, simply leaves the login
+     on the rows — no error is shown. The query also returns the
+     profile image, so it fills the avatar cache on the way. */
+  var dnLookedUp={}; // login(lower) -> true once a lookup has finished (hit or miss)
+  var dnPending={};
+  var dnQueue=[], dnRunning=0, dnLastStart=0, dnTimer=null;
+  function ensureDisplayName(loginKey){
+    if(!loginKey) return;
+    if(displayNameFor(loginKey)) return;
+    if(dnLookedUp[loginKey] || dnPending[loginKey]) return;
+    dnPending[loginKey]=true;
+    dnQueue.push(loginKey);
+    pumpDnQueue();
+  }
+  function pumpDnQueue(){
+    if(dnRunning>=2 || !dnQueue.length) return;
+    var wait=250-(Date.now()-dnLastStart);
+    if(wait>0){
+      if(!dnTimer) dnTimer=setTimeout(function(){ dnTimer=null; pumpDnQueue(); }, wait);
+      return;
+    }
+    var loginKey=dnQueue.shift();
+    dnRunning++; dnLastStart=Date.now();
+    var done=function(){
+      dnLookedUp[loginKey]=true;
+      delete dnPending[loginKey];
+      dnRunning--;
+      pumpDnQueue();
+    };
+    try{
+      gqlFetch("query($login:String!){ user(login:$login){ displayName profileImageURL(width:70) } }", { login:loginKey })
+        .then(function(j){
+          var u=j && j.data && j.data.user;
+          if(u){
+            if(u.profileImageURL && !Object.prototype.hasOwnProperty.call(avatarCache, loginKey)){
+              avatarCache[loginKey]=u.profileImageURL;
+              refreshAvatars(loginKey);
+            }
+            if(u.displayName && String(u.displayName).toLowerCase()!==loginKey){
+              noteDisplayName(loginKey, u.displayName);
+            }
+          }
+          done();
+        })
+        .catch(function(){ done(); });
+    }catch(e){ done(); }
+    pumpDnQueue();
+  }
+
   /* ---------- rendering ---------- */
   function renderMessageWithEmotes(text, emotesTag){
     var frag=document.createDocumentFragment();
@@ -3041,6 +3108,22 @@
     var wasNear=isNearBottom();
     var li=document.createElement("li");
     li.className="system"+(isErr?" err":""); li.textContent=text;
+    chatEl.appendChild(li); afterAppend(wasNear);
+  }
+  // a join/part row in the chat column: the name sits in its own span
+  // (class join-name, same as the join panel) so refreshJoinNames can
+  // swap the login for the display name when one is learned later.
+  // The login stays as the row key and on the name's tooltip.
+  function addJoinPartRow(login, name, rest){
+    var wasNear=isNearBottom();
+    var li=document.createElement("li");
+    li.className="system";
+    if(login) li.dataset.joinLogin=login;
+    var nm=document.createElement("span"); nm.className="join-name";
+    nm.textContent=name;
+    if(login) nm.title="ID: "+login;
+    li.appendChild(nm);
+    li.appendChild(document.createTextNode(rest||""));
     chatEl.appendChild(li); afterAppend(wasNear);
   }
   function addNotice(label, text){
@@ -4993,9 +5076,11 @@
         if(jk && !ircPresent[jk]) ircPresent[jk]=Date.now();
         if(jk) ltTouch(jk, Date.now());
         var jdisp=displayNameFor(jk)||jn;
-        var jtext=jdisp+" さんが入室しました";
+        // name not known yet (never commented): fetch it in the
+        // background; the rows relabel themselves when it arrives
+        if(jk && !displayNameFor(jk)) ensureDisplayName(jk);
         recordJoinPart("join", jk, jdisp, " さんが入室しました");
-        if(joinChk.checked) addSystem(jtext);
+        if(joinChk.checked) addJoinPartRow(jk, jdisp, " さんが入室しました");
         break;
       }
       case "PART": {
@@ -5006,10 +5091,10 @@
         if(pk && joinedAt[pk]) ltBankStay(pk, Date.now()-joinedAt[pk]);
         if(pk){ delete joinedAt[pk]; delete ircPresent[pk]; }
         var pdisp=displayNameFor(pk)||pn;
+        if(pk && !displayNameFor(pk)) ensureDisplayName(pk);
         var prest=" さんが退室しました"+(stayed ? "（滞在時間: "+stayed+"）" : "");
-        var ptext=pdisp+prest;
         recordJoinPart("part", pk, pdisp, prest);
-        if(joinChk.checked) addSystem(ptext);
+        if(joinChk.checked) addJoinPartRow(pk, pdisp, prest);
         break;
       }
       case "NOTICE": {
@@ -6398,9 +6483,11 @@
     if(entry.login){
       li.dataset.login=entry.login;
       // the label is the person's Twitch display name when one is
-      // known (learned from their comments / notices), else the login
+      // known (learned from their comments / notices, or fetched on
+      // join), else the login; the login stays on the tooltip
       var nm=doc.createElement("span"); nm.className="join-name";
       nm.textContent=displayNameFor(entry.login)||entry.name||entry.login;
+      nm.title="ID: "+entry.login;
       li.appendChild(nm);
       li.appendChild(doc.createTextNode(entry.rest||""));
     } else {
@@ -6421,6 +6508,12 @@
         el.textContent=name;
       });
     });
+    // the join/part rows in the chat column carry their own key
+    if(chatEl){
+      Array.prototype.forEach.call(chatEl.querySelectorAll('li[data-join-login="'+lk+'"] .join-name'), function(el){
+        el.textContent=name;
+      });
+    }
   }
   function appendJoinPanel(entry){
     if(!joinListEl) return;
