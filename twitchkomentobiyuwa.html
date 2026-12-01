@@ -1326,7 +1326,7 @@
       自分のチャンネル名を含むコメント（メンション）は黄色くハイライトされます。</p>
       <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、数字バーの位置は「数字バーの位置」で変えられます。</p>
       <p>接続すると過去のコメントも最大30件まで遡って表示します。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
-      <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
+      <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。配信が始まったとき・終わったときも行が出ます（接続した時点で既に配信中なら、その開始時刻の行が出ます。ビューワーを切断しただけでは終了の行は出ません）。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
       <p>入退室だけ見たいときは「入退室を開く」で、画面右のパネルに出せます（ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます）。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・配信時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
       <p>ツールバーの「🖥 配信＋コメント」を押すと、配信画面（Twitchのプレイヤー）をコメントの横に並べて、本来のTwitchの配信画面のような形で見られます（左が配信画面・右がコメント）。「⇄ 左右入れ替え」を押すと、配信画面とコメントの左右を入れ替えられます。もう一度「🖥 配信＋コメント」を押すと、元のコメントだけの形に戻ります。選んだ並びは保存され、次回開いたときもそのままです。配信画面とコメントの間にある仕切りはドラッグで動かせて、幅の比率を好きに変えられます（比率も保存されます）。初期状態では、配信画面が16:9に収まる比率になっていて、コメント欄は残りの幅いっぱいに広がります（画面が小さいときは、コメント欄の最低幅を優先します）。仕切りをダブルクリックすると、その初期比率に戻ります。画面が狭いときは、配信画面とコメントが上下に並びます（入れ替えると上下も入れ替わります）。</p>
     </div>
@@ -1420,7 +1420,7 @@
   <span>同接は約30秒ごとに更新（Twitchサイト表示の赤い数字と同じ値を取得。視聴の開始・終了が数字に反映されるまで数分かかることがあります）／10分アクティブは直近10分のコメント人数です</span>
   <span>接続時間（このビューワーが接続してからの時間）は、上の接続ボタンの横・接続状態の隣に表示します／数字の欄の配信時間は、今の配信が始まってからの時間で、配信の開始時刻から計算します（開始時刻は約30秒ごとに取り直すので、接続したあとに始まった配信にも追随します。オフラインのときは「—」です）</span>
   <span>視聴回数は、配信中のアーカイブに付くTwitch側の集計をそのまま表示しています（約60秒ごとに更新）。アーカイブの動画自体は配信開始直後に作られるので、ライブ中から数えられています。ただしTwitch側の集計はまとめて更新されるため、数字は階段状に増えて反映には遅れがあり、配信終了後もアーカイブ視聴で増え続けます／アーカイブ保存がOFFのチャンネルでは「—」になります</span>
-  <span>コメント回数は、このビューワーが記録した分（接続時に読み込む過去コメント＋接続中のコメント）の集計です。その人の過去のコメント回数を数える公式APIはTwitchにありません</span>
+  <span>コメント回数と滞在時間は、今の配信だけの集計です（新しい配信が始まると数え直しになり、接続時に読み込む過去コメントも、その配信の開始時刻より前のものは数に入りません）。数えるのは、このビューワーが記録した分（接続時に読み込む過去コメント＋接続中のコメント）です。その人の過去のコメント回数を数える公式APIはTwitchにありません</span>
   <span>チャットに入っている人のコメントが対象です（視聴のみの人は表示されません）</span>
   <span>「初めて」の判定は、ライブコメントではTwitchがコメントに付ける初コメ情報（first-msg）を正とし、first-msg が「初めてではない」場合はブラウザの記録による初コメ表示はしません。このブラウザに記録したコメント履歴（名前のみ）は、first-msg が取得できない場合だけの補助です／滞在時間は入室（または最初のコメント）から退室までの時間です</span>
   <span>ログイン情報はこのブラウザに保存され、開くと自動でログイン接続します（「ログアウト（消去）」で消せます）</span>
@@ -1462,10 +1462,14 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.8";
+  var APP_VERSION="3.9";
   var CHANGELOG={
+    "3.9":{
+      features:["滞在時間とコメント回数（合計・1人ごとの回数・ユーザーカードのコメント一覧）を、「今の配信だけ」の集計にした。新しい配信が始まると数え直しになり、接続時に読み込む過去コメントも、その配信の開始時刻より前のものは数に入らない"],
+      fixes:[]
+    },
     "3.8":{
-      features:["配信が始まったときと終わったときも、コメント欄に行が出るようにした（「配信開始」「配信終了」。通知のオン／オフに従います）"],
+      features:["配信が始まったときと終わったときも、コメント欄に行が出るようにした（「配信開始」「配信終了」。接続した時点で既に配信中なら、その開始時刻の行も出します。通知のオン／オフに従います）"],
       fixes:[]
     },
     "3.7":{
@@ -2939,20 +2943,60 @@
        - EventSub stream.online / stream.offline on the own-channel
          connection (instant, but only while logged in on your own
          channel — see subscribeStreamEvents).
-     The first confirmed state after connecting is only a baseline:
-     joining a stream that is already live does not claim it "just
-     started". A failed lookup is NOT offline — it changes nothing, so
-     a network hiccup can never fake an end (or a restart). A start
-     time within two minutes of the announced one counts as the same
-     stream (the two sources can report the same start a few seconds
-     apart). */
-  var streamBaselineDone=false, announcedStartMs=null;
+     The first confirmed state after connecting is a baseline, with
+     one exception: if the channel is already live and this stream's
+     start has not been shown yet, the start row IS shown (with the
+     real start time, so it never claims the stream "just started").
+     announcedStartMs survives disconnect/reconnect, so reconnecting
+     to the SAME stream does not repeat the row, and a disconnect by
+     itself never produces an end row. A failed lookup is NOT
+     offline — it changes nothing, so a network hiccup can never fake
+     an end (or a restart). A start time within two minutes of the
+     announced one counts as the same stream (the two sources can
+     report the same start a few seconds apart). */
+  var streamBaselineDone=false, announcedStartMs=null, announcedForChannel="";
+  /* ---------- per-stream aggregates （その配信のみ集計） ----------
+     Comment counts (total + per user), the user-card comment lists
+     and stay times all belong to ONE stream: statsForStartMs records
+     which stream start the current aggregates belong to, and when a
+     NEW stream's start is confirmed the aggregates restart from
+     zero (resetStreamStats). People still in chat at that moment
+     stay "present", with their stay counted from the new stream's
+     start; everyone else's stay record is dropped. The first-comment
+     records (seenEver / seenToday) are NOT touched — 初コメ/今日初 is
+     a per-channel / per-day judgement, not a per-stream one. */
+  var statsForStartMs=null;
+  function resetStreamStats(startMs){
+    statsForStartMs=startMs;
+    commentCounts={};
+    msgCount=0; setStat("msgs", "0");
+    activeUsers={}; updateActiveCount();
+    var present={};
+    Object.keys(ircPresent).forEach(function(k){ present[k]=startMs; });
+    ircPresent=present;
+    joinedAt={};
+    Object.keys(present).forEach(function(k){ joinedAt[k]=startMs; });
+    userRecords={};
+  }
   function noteStreamState(ms){
     streamStartMs=ms; // null when the channel is offline
     renderStreamElapsed();
+    if(announcedForChannel!==channel){ announcedForChannel=channel; announcedStartMs=null; streamBaselineDone=false; statsForStartMs=null; }
     if(!streamBaselineDone){
       streamBaselineDone=true;
-      announcedStartMs=ms;
+      if(ms!=null){
+        if(announcedStartMs==null || Math.abs(ms-announcedStartMs)>=120000) showStreamStartRow(ms);
+        announcedStartMs=ms;
+        // aggregates: what was counted so far (history read with this
+        // stream's cutoff, live comments) belongs to THIS stream —
+        // unless it was claimed by a different stream (e.g. the
+        // stream restarted while the viewer was disconnected), in
+        // which case it restarts from zero for the new stream
+        if(statsForStartMs==null) statsForStartMs=ms;
+        else if(Math.abs(ms-statsForStartMs)>=120000) resetStreamStats(ms);
+      } else {
+        announcedStartMs=null; // offline at connect: nothing to announce
+      }
       return;
     }
     var prev=announcedStartMs;
@@ -2962,7 +3006,12 @@
     }
     if(prev===ms) return;
     if(prev!=null) showStreamEndRow(prev);
-    if(ms!=null) showStreamStartRow(ms);
+    if(ms!=null){
+      showStreamStartRow(ms);
+      // a new stream started while connected: the aggregates restart
+      // from zero so counts and stay times cover this stream only
+      resetStreamStats(ms);
+    }
     announcedStartMs=ms;
   }
   function showStreamStartRow(startMs){
@@ -2994,9 +3043,11 @@
     if(streamTickTimer){ clearInterval(streamTickTimer); streamTickTimer=null; }
     if(streamStartTimer){ clearInterval(streamStartTimer); streamStartTimer=null; }
     streamStartMs=null;
-    // the next connection re-baselines: its first confirmed state is
-    // not announced as a stream start/end
-    streamBaselineDone=false; announcedStartMs=null;
+    // the next connection re-baselines (its first confirmed state
+    // goes through the baseline branch), but announcedStartMs is
+    // kept: reconnecting to the same stream must not repeat its
+    // start row, and stopping the viewer must not fake an end row
+    streamBaselineDone=false;
     // redraw at once, so a disconnect never leaves the last counted
     // value frozen in the slot (startStreamElapsed re-renders right
     // after calling this, so the — only shows while truly stopped)
@@ -3041,6 +3092,10 @@
     addSystem("過去のコメントを取得中…");
     fetchStreamStartMs(forChannel).then(function(startMs){
     if(forChannel!==channel){ historyLoading=false; return; }
+    // the history counted below was cut off at this stream's start,
+    // so the aggregates belong to this stream (unless a different
+    // stream already claimed them — see noteStreamState)
+    if(startMs!=null && statsForStartMs==null) statsForStartMs=startMs;
     fetch("https://recent-messages.robotty.de/api/v2/recent-messages/"+encodeURIComponent(forChannel)+"?limit=200&hide_moderation_messages=true")
       .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
       .then(function(j){
