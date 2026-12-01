@@ -525,6 +525,20 @@
     display:inline-block; background:var(--accent); color:#fff; font-weight:800;
     font-size:.72em; line-height:1.35; border-radius:6px; padding:1px 7px; margin-right:7px; vertical-align:2px; white-space:nowrap;
   }
+  /* shared chat (Stream Together): a small pill at the head of the
+     comment body naming the channel the comment came FROM, shown
+     only on comments that arrived from a partner channel. Kept
+     deliberately quiet (panel colours, small type) so a shared-chat
+     stream stays readable; the channel name itself is full-strength
+     text so it can actually be read. */
+  .src-chip{
+    display:inline-flex; align-items:center; gap:5px; background:var(--panel-2);
+    border:1px solid var(--line); color:var(--muted); font-weight:700;
+    font-size:.66em; line-height:1.45; border-radius:999px; padding:0 8px;
+    margin-right:7px; vertical-align:3px; white-space:nowrap; max-width:100%;
+  }
+  .src-chip .src-pre{color:var(--accent); font-weight:800; flex:none}
+  .src-chip .src-name{color:var(--text); font-weight:800; overflow:hidden; text-overflow:ellipsis}
   .system{
     padding:5px 14px; font-size:13px; color:var(--muted); line-height:1.5;
   }
@@ -1431,6 +1445,7 @@
   <span>視聴回数は、配信中のアーカイブに付くTwitch側の集計をそのまま表示しています（約60秒ごとに更新）。アーカイブの動画自体は配信開始直後に作られるので、ライブ中から数えられています。ただしTwitch側の集計はまとめて更新されるため、数字は階段状に増えて反映には遅れがあり、配信終了後もアーカイブ視聴で増え続けます／アーカイブ保存がOFFのチャンネルでは「—」になります</span>
   <span>コメント回数と滞在時間は、今の配信だけの集計です（新しい配信が始まると数え直しになり、接続時に読み込む過去コメントも、その配信の開始時刻より前のものは数に入りません）。数えるのは、このビューワーが記録した分（接続時に読み込む過去コメント＋接続中のコメント）です。その人の過去のコメント回数を数える公式APIはTwitchにありません。ユーザーカードには別に「通算の記録」があり、滞在時間の合計・通算コメント数・ビッツの合計・サブスクの累計月数やティア・サブギフトの数・引き換え回数などを、配信をまたいで合計して表示します（このブラウザに保存され、配信が変わっても消えません。通算も、このビューワーが見ていた間に記録できた分だけです）</span>
   <span>チャットに入っている人のコメントが対象です（視聴のみの人は表示されません）</span>
+  <span>共有チャット（Stream Together）中は、相手のチャンネルから届いたコメントの先頭に「共有 #チャンネル名」の小さい表示が付き、どのチャンネルからのコメントか分かります（接続中のチャンネル自身のコメントには付きません。チャンネル名が取得できるまでは「共有 相手チャンネル」と表示されます）</span>
   <span>「初めて」の判定は、ライブコメントではTwitchがコメントに付ける初コメ情報（first-msg）を正とし、first-msg が「初めてではない」場合はブラウザの記録による初コメ表示はしません。このブラウザに記録したコメント履歴（名前のみ）は、first-msg が取得できない場合だけの補助です／滞在時間は入室（または最初のコメント）から退室までの時間です</span>
   <span>ログイン情報はこのブラウザに保存され、開くと自動でログイン接続します（「ログアウト（消去）」で消せます）</span>
   <span>バッジ画像は未ログインでもTwitchの公開データから取得します（取得できないときは文字タイル表示）／効果音は「🔔 効果音設定」でイベントごとに種類・音量・音源ファイルを変更できます（音量の初期値は全て10%です）</span>
@@ -1471,8 +1486,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.10";
+  var APP_VERSION="3.11";
   var CHANGELOG={
+    "3.11":{
+      features:["共有チャット（Stream Together）のときに、相手のチャンネルから届いたコメントへ、発信元のチャンネル名が分かる小さい表示（「共有 #チャンネル名」）を付けるようにした。接続中のチャンネル自身のコメントには付きません"],
+      fixes:[]
+    },
     "3.10":{
       features:["名前をタップして開くユーザーカードに、その人の「通算の記録」を追加した。これまでの滞在時間の合計・通算コメント数・ビッツの合計・サブスクの累計月数やティア・贈った／もらったサブギフトの数・引き換え回数・参加した配信の回数・初めて／最後に確認した日などを表示する。記録はこのブラウザに保存され、配信が変わっても消えません（リストやカード上部の数字は今まで通り「この配信だけ」の集計です）。数えるのは、このビューワーが見ていた間に記録できた分だけです"],
       fixes:[]
@@ -2834,6 +2853,81 @@
     afterAppend(rNear);
   }
 
+  /* ---------- shared chat (Stream Together): source channel label ----------
+     While a shared chat session is running, Twitch delivers the
+     partner channels' comments into this channel's chat over the
+     same IRC connection. Those PRIVMSGs carry a source-room-id tag
+     (the channel the comment was posted in) that differs from the
+     room-id tag (the channel this viewer is connected to); comments
+     from the connected channel itself either have no source-room-id
+     or one equal to room-id. sourceRoomFor() returns the partner
+     room id for incoming shared comments, "" for the connected
+     channel's own. The room id is only a number, so the channel's
+     login is resolved once per room id over the same no-login
+     public GraphQL route as the avatars / badge art, cached for
+     the session, and any chips already on screen are rewritten
+     when the answer arrives (until then they read 相手チャンネル). */
+  var sourceChanCache={}; // roomId -> {login, display} (null = lookup done, unknown)
+  var sourceChanPending={}; // roomId -> true while a lookup is in flight
+  var ownRoomId=""; // room-id of the connected channel, learned from its own messages
+  function sourceRoomFor(tags){
+    var room=tags["room-id"]||"", src=tags["source-room-id"]||"";
+    if(room && !src) ownRoomId=room;
+    if(!src) return "";
+    if(room){
+      if(room===src){ ownRoomId=room; return ""; }
+      return src;
+    }
+    // no room-id on this message: only trust the source tag when the
+    // connected channel's own room id is already known and differs
+    if(ownRoomId && ownRoomId!==src) return src;
+    return "";
+  }
+  function ensureSourceChannel(roomId){
+    if(!roomId) return;
+    if(Object.prototype.hasOwnProperty.call(sourceChanCache, roomId)) return;
+    if(sourceChanPending[roomId]) return;
+    sourceChanPending[roomId]=true;
+    try{
+      gqlFetch("query($id:ID!){ user(id:$id){ login displayName } }", { id:roomId })
+        .then(function(j){
+          delete sourceChanPending[roomId];
+          var u=j && j.data && j.data.user;
+          sourceChanCache[roomId]=(u && u.login) ? { login:String(u.login).toLowerCase(), display:u.displayName||u.login } : null;
+          refreshSourceChips(roomId);
+        })
+        .catch(function(){
+          // lookup failed: leave it uncached so the next shared
+          // comment retries; chips keep the generic label meanwhile
+          delete sourceChanPending[roomId];
+        });
+    }catch(e){ delete sourceChanPending[roomId]; }
+  }
+  function refreshSourceChips(roomId){
+    var info=sourceChanCache[roomId];
+    if(!info || !info.login) return;
+    Array.prototype.forEach.call(chatEl.querySelectorAll('.src-chip[data-source-room="'+roomId+'"]'), function(chip){
+      var b=chip.querySelector(".src-name");
+      if(b) b.textContent="#"+info.login;
+      chip.title="共有チャット（Stream Together）：#"+info.login+" のチャンネルから届いたコメント";
+    });
+  }
+  function sourceChipNode(roomId){
+    var info=sourceChanCache[roomId];
+    var chip=document.createElement("span");
+    chip.className="src-chip"; chip.dataset.sourceRoom=roomId;
+    var pre=document.createElement("span"); pre.className="src-pre"; pre.textContent="共有";
+    chip.appendChild(pre);
+    var b=document.createElement("b"); b.className="src-name";
+    b.textContent=(info && info.login) ? "#"+info.login : "相手チャンネル";
+    chip.appendChild(b);
+    chip.title=(info && info.login)
+      ? "共有チャット（Stream Together）：#"+info.login+" のチャンネルから届いたコメント"
+      : "共有チャット（Stream Together）：相手のチャンネルから届いたコメント";
+    ensureSourceChannel(roomId);
+    return chip;
+  }
+
   function addChat(m, opts){
     opts=opts||{};
     var tags=m.tags;
@@ -2844,6 +2938,9 @@
     }
     var login=nickFromPrefix(m.prefix);
     var name=tags["display-name"]||login;
+    // shared chat: the room id of the partner channel this comment
+    // came from, or "" when it is the connected channel's own comment
+    var srcRoom=sourceRoomFor(tags);
     var text=m.params[m.params.length-1]||"";
     var tsMs=parseInt(tags["tmi-sent-ts"]||"",10);
     if(isNaN(tsMs)) tsMs=Date.now();
@@ -2941,6 +3038,7 @@
     var li=document.createElement("li"); li.className="msg"+(opts.history?" history":"");
     if(tags.id) li.dataset.msgId=tags.id;
     li.dataset.user=loginKey;
+    if(srcRoom){ li.classList.add("shared-src"); li.dataset.sourceRoom=srcRoom; }
     li.dataset.rawText=text;
     if(firstFlags.firstEver) li.classList.add("first-ever");
     else if(firstFlags.firstToday) li.classList.add("first-today");
@@ -2986,8 +3084,12 @@
       var fb2b=document.createElement("span"); fb2b.className="fb-sub"; fb2b.textContent="今日初";
       fb2.appendChild(fb2s); fb2.appendChild(fb2b); badgeEls.push(fb2);
     }
-    if(tags.badges){
-      tags.badges.split(",").forEach(function(b){
+    // in a shared chat the badges tag can be empty and the badges the
+    // commenter holds in the SOURCE channel arrive as source-badges
+    // instead; prefer those whenever they are present
+    var badgeStr=tags["source-badges"]||tags.badges||"";
+    if(badgeStr){
+      badgeStr.split(",").forEach(function(b){
         var bp=b.split("/"); var key=bp[0]; var ver=bp[1]||"";
         var def=BADGE_LABEL[key];
         if(!def) return;
@@ -3054,6 +3156,11 @@
     cells.count=countCell;
 
     var bodyCell=document.createElement("div"); bodyCell.className="cell cell-body"; bodyCell.dataset.col="body";
+    // shared chat: a small source-channel pill at the head of the
+    // comment, so a comment that flowed in from a partner channel is
+    // recognisable at a glance (the pill is markup only — the text
+    // that is read aloud / recorded stays the comment itself)
+    if(srcRoom) bodyCell.appendChild(sourceChipNode(srcRoom));
     if(bitsAmt>0){
       var chip=document.createElement("span"); chip.className="bits-chip";
       chip.textContent="💎 "+bitsAmt+" Bits";
@@ -3519,7 +3626,7 @@
   function connect(){
     var ch=parseChannel(channelInput.value);
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
-    if(channel && channel!==ch){ ltBankAll(Date.now()); activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
+    if(channel && channel!==ch){ ltBankAll(Date.now()); activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; ownRoomId=""; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
     syncStreamEmbed(); // point the stream pane (if shown) at this channel
     readAuthInputs();
