@@ -84,7 +84,7 @@
     /* right padding reserves the fixed top-right dock shared by the
        コメントだけ表示 / 元に戻す buttons (see the focus-mode section),
        so the header content never slides underneath that dock */
-    padding:10px 188px 10px 14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+    padding:10px 220px 10px 14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;
   }
   .brand{display:flex; align-items:center; gap:9px; margin-right:2px}
   .brand svg{flex:none}
@@ -223,7 +223,7 @@
   #splitDivider:hover::before,
   #splitDivider:focus-visible::before,
   #splitDivider.dragging::before{background:var(--accent); opacity:1}
-  body.focus-mode #splitDivider{display:none !important}
+  body.focus-mode:not(.stream-mode) #splitDivider{display:none !important}
   .stream-frame{position:relative; flex:1 1 auto; min-height:0; background:#000}
   .stream-frame iframe{position:absolute; inset:0; width:100%; height:100%; border:0; display:block}
   .stream-placeholder{
@@ -476,6 +476,9 @@
   .tts-rows{display:flex; flex-direction:column; gap:2px; font-size:13.5px; font-weight:700}
   .tts-rows label{display:inline-flex; align-items:center; gap:6px; min-height:2.25rem; cursor:pointer; color:var(--text)}
   .tts-rows input[type="checkbox"]{width:18px; height:18px; accent-color:var(--accent)}
+  .tts-vol{display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:700; margin-top:4px; color:var(--text)}
+  .tts-vol input[type="range"]{flex:0 1 220px; accent-color:var(--accent)}
+  .tts-vol span{color:var(--muted); font-size:12.5px; min-width:3.2em}
   .tts-engine{display:flex; flex-direction:column; gap:2px; font-size:13.5px; font-weight:700; margin-top:8px}
   .tts-engine label{display:inline-flex; align-items:center; gap:6px; min-height:2.25rem; cursor:pointer; color:var(--text)}
   .tts-engine input[type="radio"]{width:18px; height:18px; accent-color:var(--accent)}
@@ -723,17 +726,19 @@
   body.focus-mode .authbar,
   body.focus-mode .badgebar,
   body.focus-mode footer{display:none}
-  /* focus mode is comments-only, so the stream pane hides too (the
-     split layout comes back when focus mode is exited) */
-  body.focus-mode #streamPane{display:none !important}
+  /* without the split layout, focus mode is comments-only, so the
+     stream pane hides too. WITH the split layout (stream-mode), the
+     pane — and the divider — stay: focus mode then keeps BOTH the
+     stream and the comments and hides only the surrounding UI */
+  body.focus-mode:not(.stream-mode) #streamPane{display:none !important}
   /* and with the pane gone, the chat must give up its split-mode
      column width and fill the stage again */
-  body.focus-mode main{flex:1 1 auto; min-width:0; width:auto}
+  body.focus-mode:not(.stream-mode) main{flex:1 1 auto; min-width:0; width:auto}
   /* Keep the stats (同接 / 10分アクティブ / コメント数 / 接続時間) visible in focus mode as a slim bar.
      Its right padding reserves the shared top-right button dock (below),
      so the stats never slide underneath the 元に戻す button. */
   body.focus-mode .toolbar{
-    padding:5px 188px 5px 14px;
+    padding:5px 220px 5px 14px;
     gap:6px 16px;
     justify-content:flex-end;
   }
@@ -761,7 +766,7 @@
   body.focus-mode.pos-br .toolbar{justify-content:flex-end}
   /* コメントだけ表示 and 元に戻す share ONE fixed dock at the top-right:
      both buttons are position:fixed at the exact same coordinates
-     (top:8px; right:12px) with the exact same box (width:164px), and
+     (top:8px; right:12px) with the exact same box (width:196px), and
      only one of them is visible at a time — コメントだけ表示 in normal
      mode, 元に戻す in focus mode. Toggling the mode therefore never
      moves the button: it stays under the user's cursor / finger.
@@ -775,7 +780,7 @@
          strip and never overlaps the column header (tabs). */
   #focusBtn,#focusExitBtn{
     position:fixed; top:8px; right:12px; left:auto; bottom:auto; z-index:60;
-    width:164px; min-height:2.25rem; padding:7px 10px;
+    width:196px; min-height:2.25rem; padding:7px 10px;
     display:inline-flex; align-items:center; justify-content:center;
     background:var(--panel); border:1.5px solid var(--line); border-radius:9px;
     color:var(--text); font-size:12.5px; font-weight:700; line-height:1.3;
@@ -839,7 +844,7 @@
   }
   @media (max-width:560px){
     .brand h1{font-size:15px}
-    header{padding:8px 188px 8px 10px}
+    header{padding:8px 220px 8px 10px}
     .toolbar{padding:6px 10px}
     .msg .cell{padding:calc(var(--chat-font) * .25) 6px}
     .col-head{padding:6px 6px}
@@ -883,7 +888,7 @@
   <div class="connect">
     <div class="channel-wrap">
       <span id="channelHash">#</span>
-      <input id="channelInput" type="text" value="kiu_yoshida" placeholder="チャンネル名（例: kiu_yoshida）" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="チャンネル名" />
+      <input id="channelInput" type="text" name="cv-f0" value="kiu_yoshida" placeholder="チャンネル名（例: kiu_yoshida）" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="チャンネル名" data-lpignore="true" data-1p-ignore />
       <span id="channelTitle" hidden></span>
     </div>
     <button class="btn btn-primary" id="connectBtn" type="button">接続する</button>
@@ -908,21 +913,21 @@
     <div class="settings-content auth-content">
       <div class="auth-grid">
         <label>あなたのTwitchユーザー名
-          <input id="authUser" type="text" placeholder="例: kiu_yoshida" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <input id="authUser" type="text" name="cv-f1" placeholder="例: kiu_yoshida" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore />
         </label>
         <label>OAuthトークン
-          <input id="authToken" type="password" placeholder="oauth:〜 でもそのまま貼れます" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <input id="authToken" type="password" name="cv-f2" placeholder="oauth:〜 でもそのまま貼れます" autocomplete="new-password" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore />
         </label>
         <div class="clientid-cell">
           <label for="authClientId">Client ID（任意・同接の公式取得用）</label>
           <div class="clientid-row">
-            <input id="authClientId" type="text" placeholder="アプリ「kiu-chatters」のClient ID" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <input id="authClientId" type="text" name="cv-f3" placeholder="アプリ「kiu-chatters」のClient ID" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore />
             <button class="btn clientid-open-btn" id="clientIdOpenBtn" type="button">Client IDの場所を開く</button>
           </div>
           <p class="clientid-hint">アプリ名をクリック → ページの一番下に Client ID と表示されています</p>
         </div>
         <label>リダイレクトURI（トークン取得用）
-          <input id="authRedirect" type="text" value="http://localhost" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <input id="authRedirect" type="text" name="cv-f4" value="http://localhost" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore />
         </label>
       </div>
       <div class="auth-actions">
@@ -946,10 +951,9 @@
       </p>
       <p class="auth-subhead">初回だけの手順</p>
       <ol class="auth-steps">
-        <li>Client IDを入れて「① 許可ページを開く」を押す</li>
+        <li>「① 許可ページを開く」を押す</li>
         <li>Twitchの画面で「許可」を押す</li>
-        <li>飛んだ先のページのURLをコピーする（ページが開けなくてもOK）</li>
-        <li>「② URLを取り込む」を押す</li>
+        <li>許可するとこのページに自動で戻って、そのまま接続されます（URLのコピーは要りません）</li>
       </ol>
       <p class="auth-note">
         これで自動で接続されて、保存されます。
@@ -966,7 +970,7 @@
       </ul>
       <details class="auth-details">
         <summary>詳しく（リダイレクトURIについて）</summary>
-        <p>リダイレクトURIは <b>http://localhost</b> のままでOKです（アプリ「kiu-chatters」側にも同じものが登録されている必要があります）。公開ページとして開いている場合は、リダイレクトURI欄にそのページのURLを入れて、アプリ側にも同じURLを登録すると、許可後にこのページへ直接戻って自動接続できます。</p>
+        <p>このWEB版では、許可後はこのページに直接戻って自動で接続します。Client ID欄やリダイレクトURI欄を変える必要はありません（権限の追加で押し直すときも、同じ流れで戻ってきます）。</p>
       </details>
       <p id="authMsg" role="status" aria-live="polite"></p>
     </div>
@@ -981,11 +985,11 @@
   <label title="外国語のコメントを日本語に翻訳して、原文の下に併記します。Chromeではブラウザ内蔵の翻訳を使い、それ以外のブラウザ（アプリ内ブラウザ・Electron版など）では無料の翻訳サービス経由で訳します。その場合、翻訳するコメント文だけが翻訳サービスへ送信されます。キー入力は不要です"><input type="checkbox" id="translateChk" /> 翻訳（日本語）</label>
   <div class="filterbox" title="この文字を含むコメントだけ表示">
     <span aria-hidden="true">🔍</span>
-    <input id="filterInput" type="text" placeholder="絞り込み" aria-label="絞り込み" />
+    <input id="filterInput" type="text" placeholder="絞り込み" aria-label="絞り込み" autocomplete="off" autocapitalize="off" spellcheck="false" />
   </div>
   <div class="filterbox" title="この文字を含むコメントを隠す">
     <span aria-hidden="true">🚫</span>
-    <input id="ngInput" type="text" placeholder="NGワード" aria-label="NGワード" />
+    <input id="ngInput" type="text" placeholder="NGワード" aria-label="NGワード" autocomplete="off" autocapitalize="off" spellcheck="false" />
   </div>
   <label>文字
     <input type="range" id="fontRange" min="13" max="28" step="1" value="20" aria-label="文字サイズ" />
@@ -1223,6 +1227,11 @@
       <label><input type="checkbox" id="ttsName" /> 名前も読み上げる（「○○さん、〜」と読みます）</label>
       <label><input type="checkbox" id="ttsVary" /> リスナーごとに声を変える</label>
     </div>
+    <div class="tts-vol">
+      <label for="ttsVolume">音量</label>
+      <input type="range" id="ttsVolume" min="0" max="100" step="1" value="100" aria-label="読み上げの音量" />
+      <span id="ttsVolumeVal">100%</span>
+    </div>
     <div class="tts-engine" role="radiogroup" aria-label="読み上げ方法">
       <label><input type="radio" name="ttsEngine" id="ttsEngineBrowser" value="browser" /> ブラウザの声（外部ソフトは不要です）</label>
       <label><input type="radio" name="ttsEngine" id="ttsEngineVv" value="voicevox" /> VOICEVOX（ずんだもん等の声。PCでVOICEVOXを起動しておく必要があります）</label>
@@ -1385,7 +1394,7 @@
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
   <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「⇄ 左右入れ替え」で左右を入れ替えられます。選んだ並びは保存されます）。2つの間の仕切りはドラッグで動かせて幅の比率を変えられ、比率も保存されます。初期比率は配信画面が16:9に収まる幅（画面が小さいときはコメント欄の幅を優先）で、仕切りをダブルクリックすると初期比率に戻ります。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
   <span>ツールバーの「🔊 読み上げ」をONにすると、新しく届いたコメントを音声で読み上げます。過去コメントや入退室・引き換えなどのイベント行は読みません。長いコメントは切り詰め、読み上げが溜まったら古いものから捨てます。「リスナーごとに声を変える」をONにすると、名前から決まる声で読み分け、同じ人はいつも同じ声になります。読み上げ方法は「ブラウザの声」と「VOICEVOX」から選べます。VOICEVOXを選ぶと、PCで起動している無料のVOICEVOXの声（ずんだもん等）で読み上げます（声のデータはVOICEVOX側のものを使い、このページには含まれません）。話者は読み上げ設定の「話者リストを取得」から選べ、初期値は、あれば ずんだもん（ノーマル）です。ブラウザ版でVOICEVOXにつなぐには、初回だけVOICEVOX側の許可設定が必要です：VOICEVOXを起動したままブラウザで http://127.0.0.1:50021/setting を開き、「Allow Origin」にこのページのアドレス（https://kiuyoshida.github.io）を入れて、CORS Policy Modeは localapps のまま、VOICEVOXを再起動してください。そのあと「話者リストを取得」を押すと話者が選べます（読み上げ設定内の「つながらないときは」にも同じ手順があります）</span>
-  <span>ブラウザ版 v3.2（WEB公開版）</span>
+  <span>ブラウザ版 v3.3（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1415,8 +1424,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.2";
+  var APP_VERSION="3.3";
   var CHANGELOG={
+    "3.3":{
+      features:["読み上げの音量を変えられるようにした","配信＋コメントのときは、集中表示でも配信画面が残るようにした"],
+      fixes:["引き換え表示のための権限追加（再認証）で、許可後に「localhostに接続できません」の画面になって進めなくなっていたのを直した（「① 許可ページを開く」から許可すると、このページに直接戻って自動で再接続します）","新しい配信では前回のコメントが混ざらないようにした","Chromeのパスワード保存ポップアップが出ないようにした"]
+    },
     "3.2":{
       features:[],
       fixes:["ブラウザ版でVOICEVOXの「話者リストを取得」を押しても何も出なかったのを直した（VOICEVOXは初期設定のままではネット上のページからの接続を受け付けないため、初回だけVOICEVOX側の許可設定が必要です。取得に失敗したとき、その場に設定手順が表示されるようになりました）"]
@@ -1567,8 +1580,12 @@
      (its local engine API synthesises the speech, so the voices —
      ずんだもん etc. — are VOICEVOX's own, nothing is bundled here).
      vvSpeaker / vvSpeakerName = the VOICEVOX speaker style chosen in
-     the settings panel. Persisted with the other UI settings. */
-  var ttsCfg={ on:false, name:true, vary:true, engine:"browser", vvSpeaker:null, vvSpeakerName:"" };
+     the settings panel. volume = the one shared reading volume
+     (0-100%, default 100): the browser engine gets it as the
+     utterance volume, VOICEVOX as volumeScale; per-listener voice
+     variation never touches it. Persisted with the other UI
+     settings. */
+  var ttsCfg={ on:false, name:true, vary:true, engine:"browser", vvSpeaker:null, vvSpeakerName:"", volume:100 };
   /* Settings persistence across versions: the storage key is NEVER
      renamed between versions, and a second copy is kept under an
      unversioned stable key. Loading merges whatever a previous version
@@ -1620,7 +1637,7 @@
           statHidden:Object.assign({}, statHidden),
           userBg:Object.assign({}, userBgColors),
           sound:JSON.parse(JSON.stringify(soundCfg)),
-          tts:{ on:ttsCfg.on, name:ttsCfg.name, vary:ttsCfg.vary, engine:ttsCfg.engine, vvSpeaker:ttsCfg.vvSpeaker, vvSpeakerName:ttsCfg.vvSpeakerName }
+          tts:{ on:ttsCfg.on, name:ttsCfg.name, vary:ttsCfg.vary, engine:ttsCfg.engine, vvSpeaker:ttsCfg.vvSpeaker, vvSpeakerName:ttsCfg.vvSpeakerName, volume:ttsCfg.volume }
         });
         try{ localStorage.setItem(SETTINGS_KEY, payload); }catch(e){}
         try{ localStorage.setItem(SETTINGS_STABLE_KEY, payload); }catch(e){}
@@ -1754,6 +1771,8 @@
       if(s.tts.engine==="browser" || s.tts.engine==="voicevox") ttsCfg.engine=s.tts.engine;
       if(typeof s.tts.vvSpeaker==="number" && isFinite(s.tts.vvSpeaker)) ttsCfg.vvSpeaker=s.tts.vvSpeaker;
       if(typeof s.tts.vvSpeakerName==="string") ttsCfg.vvSpeakerName=s.tts.vvSpeakerName;
+      var tvol=parseInt(s.tts.volume,10);
+      if(!isNaN(tvol)) ttsCfg.volume=Math.max(0, Math.min(100, tvol));
     }
     refreshTtsUI();
   }
@@ -1982,7 +2001,7 @@
           // keeps showing input redemptions meanwhile) and stop.
           if(!pubsubAuthNoted){
             pubsubAuthNoted=true;
-            addSystem("文字入力のない引き換えも表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、もう一度「Twitchで認証」を押し直してください（それまでは、文字入力つきの引き換えだけが表示されます）。", true);
+            addSystem("文字入力のない引き換えも表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、「① 許可ページを開く」を押してください。許可するとこのページに戻って、自動で再接続します（それまでは、文字入力つきの引き換えだけが表示されます）。", true);
           }
           stopRedemptionPubSub();
         }
@@ -2672,11 +2691,31 @@
   /* ---------- past comments (history) on connect ---------- */
   // Twitch IRC itself sends no history, so recent comments are fetched from
   // the public recent-messages service (robotty) which archives recent chat.
+  // The archive spans stream boundaries, so when the current stream's
+  // start time is known, anything older than it belongs to a previous
+  // broadcast and is dropped: a freshly started stream shows only its
+  // own comments. (Reconnecting mid-stream still picks up everything
+  // since THIS stream started.) When the start time cannot be
+  // determined — offline, or the lookup failed — the history is kept
+  // exactly as before.
+  function fetchStreamStartMs(forChannel){
+    return gqlFetch("query($login:String!){ user(login:$login){ stream { createdAt } } }", { login:forChannel })
+      .then(function(j){
+        var u=j && j.data && j.data.user;
+        if(!u || !u.stream) return null;
+        var ms=Date.parse(u.stream.createdAt||"");
+        return isNaN(ms) ? null : ms;
+      })
+      .catch(function(){ return null; });
+  }
   function loadHistory(){
     if(historyLoading || !channel) return;
     historyLoading=true;
+    var forChannel=channel;
     addSystem("過去のコメントを取得中…");
-    fetch("https://recent-messages.robotty.de/api/v2/recent-messages/"+encodeURIComponent(channel)+"?limit=200&hide_moderation_messages=true")
+    fetchStreamStartMs(forChannel).then(function(startMs){
+    if(forChannel!==channel){ historyLoading=false; return; }
+    fetch("https://recent-messages.robotty.de/api/v2/recent-messages/"+encodeURIComponent(forChannel)+"?limit=200&hide_moderation_messages=true")
       .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
       .then(function(j){
         historyLoading=false;
@@ -2685,6 +2724,12 @@
         raw.forEach(function(line){
           try{ var pm=parseLine(line); if(pm.command==="PRIVMSG") msgs.push(pm); }catch(e){}
         });
+        if(startMs!=null){
+          msgs=msgs.filter(function(pm){
+            var t=parseInt((pm.tags||{})["tmi-sent-ts"]||"",10);
+            return isNaN(t) || t>=startMs; // no timestamp: cannot judge, keep
+          });
+        }
         if(!msgs.length){ addSystem("過去のコメントはありませんでした（ここからのコメントを表示します）"); return; }
         // Count EVERY fetched past comment (per-user counts and the user
         // card include them all), but only draw the most recent 30 rows
@@ -2701,6 +2746,7 @@
         historyLoading=false;
         addSystem("過去のコメントは取得できませんでした（ここからのコメントを表示します）", true);
       });
+    });
   }
 
   /* ---------- viewer count (同接) ---------- */
@@ -3590,6 +3636,19 @@
   }
   $("authUrlBtn").addEventListener("click", function(){
     readAuthInputs();
+    if(GATE_MODE){
+      // Web edition: the manual flow below redirects to http://localhost,
+      // where nothing is listening — after approving on Twitch the user
+      // lands on a dead tab (ERR_CONNECTION_REFUSED) and the re-auth the
+      // redemption notice asks for can never finish. Re-authenticate
+      // through the gate flow instead: it returns to THIS page (the
+      // redirect registered for the web app), and on arrival the fresh
+      // token — with every current scope — is verified, applied to the
+      // chat login and reconnected automatically.
+      setAuthMsg("Twitchの許可ページへ移動します。許可するとこのページに戻り、新しい権限で自動で再接続します。", "ok");
+      gateStartAuth();
+      return;
+    }
     if(!auth.clientId){
       setAuthMsg("先にClient IDを入力してください（アプリ「kiu-chatters」の管理画面に表示されています）。","err");
       authClientIdEl.focus(); return;
@@ -4086,6 +4145,9 @@
     fetch(VV_BASE+"/audio_query?text="+encodeURIComponent(item.text)+"&speaker="+speaker, { method:"POST" })
       .then(function(r){ if(!r.ok) throw new Error("bad"); return r.json(); })
       .then(function(q){
+        // the one shared volume setting (0-100%); per-listener voice
+        // variation touches speed/pitch only, never the volume
+        q.volumeScale=ttsCfg.volume/100;
         if(ttsCfg.vary){
           var h=ttsHash(item.loginKey||"");
           q.speedScale=0.92+(((h>>4)%25)/100);   // 0.92 .. 1.16
@@ -4155,6 +4217,9 @@
         var ja2=ttsJaVoices();
         if(ja2.length) u.voice=ja2[0];
       }
+      // the one shared volume setting (0-100%); per-listener voice
+      // variation touches pitch/rate/voice only, never the volume
+      u.volume=ttsCfg.volume/100;
       u.onend=finish;
       u.onerror=finish;
       window.speechSynthesis.speak(u);
@@ -4195,6 +4260,9 @@
     if(on) on.checked=!!ttsCfg.on;
     if(nm) nm.checked=!!ttsCfg.name;
     if(vr) vr.checked=!!ttsCfg.vary;
+    var volEl=$("ttsVolume"), volValEl=$("ttsVolumeVal");
+    if(volEl) volEl.value=String(ttsCfg.volume);
+    if(volValEl) volValEl.textContent=ttsCfg.volume+"%";
     var engB=$("ttsEngineBrowser"), engV=$("ttsEngineVv"), ctl=$("ttsVvCtl");
     var vv=ttsCfg.engine==="voicevox";
     if(engB) engB.checked=!vv;
@@ -4233,6 +4301,14 @@
     });
     if(nm) nm.addEventListener("change", function(){ ttsCfg.name=nm.checked; saveSettings(); });
     if(vr) vr.addEventListener("change", function(){ ttsCfg.vary=vr.checked; saveSettings(); });
+    var volIn=$("ttsVolume"), volValIn=$("ttsVolumeVal");
+    if(volIn) volIn.addEventListener("input", function(){
+      var v=parseInt(volIn.value,10);
+      if(isNaN(v)) return;
+      ttsCfg.volume=Math.max(0, Math.min(100, v));
+      if(volValIn) volValIn.textContent=ttsCfg.volume+"%";
+      saveSettings();
+    });
     var engB=$("ttsEngineBrowser"), engV=$("ttsEngineVv");
     if(engB) engB.addEventListener("change", function(){
       if(!engB.checked) return;
@@ -4947,6 +5023,9 @@
     // the stats block lives inside the toolbar in focus mode and (for
     // bottom positions) under the chat in normal mode — move it back
     placeStatsBlock();
+    // with the split layout kept in focus mode, the stage just changed
+    // height (header/footer gone): refit the player/chat split to it
+    if(streamLayout.on) sizeSplit();
     focusBtn.setAttribute("aria-pressed", on?"true":"false");
     // focusBtn (コメントだけ表示) and focusExitBtn (元に戻す) share the
     // same fixed top-right dock in the CSS, so no label swap is needed
@@ -5129,6 +5208,16 @@
     var sb=$("streamBtn"), wb=$("swapBtn");
     if(sb) sb.setAttribute("aria-pressed", streamLayout.on?"true":"false");
     if(wb) wb.disabled=!streamLayout.on;
+    // the focus button's promise changes with the layout: with the
+    // split shown it keeps BOTH panes (配信＋コメントのみ表示);
+    // comments-only layout keeps the original コメントだけ表示
+    var fb=$("focusBtn");
+    if(fb){
+      fb.textContent = streamLayout.on ? "⛶ 配信＋コメントのみ表示" : "⛶ コメントだけ表示";
+      fb.title = streamLayout.on
+        ? "接続バー・設定・フッターを隠して、配信画面とコメントだけを表示します（同接・アクティブ数などの統計は残ります）"
+        : "接続バー・設定・フッターを隠してコメントを縦いっぱいに表示します（同接・アクティブ数などの統計は残ります）";
+    }
     sizeSplit();
     syncStreamEmbed();
     // keep the view pinned to the latest comment after the layout change
