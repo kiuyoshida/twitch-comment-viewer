@@ -706,6 +706,11 @@
   }
   .uc-meta{padding:10px 14px 4px; font-size:13.5px; line-height:1.9}
   .uc-meta .k{color:var(--muted); font-weight:700}
+  /* lifetime totals section inside the user card */
+  .uc-life{border-top:1px solid var(--line); padding:10px 14px 8px}
+  .uc-life-head{font-size:13.5px; font-weight:800}
+  .uc-life-sub{display:block; font-size:11.5px; font-weight:400; color:var(--muted); margin-top:1px; line-height:1.5}
+  .uc-life .uc-meta{padding:4px 0 0}
   .uc-actions{display:flex; gap:8px; flex-wrap:wrap; padding:8px 14px 12px}
   /* per-listener background colour, picked from a palette in the user card */
   .uc-bg{padding:10px 14px 12px; border-top:1px solid var(--line)}
@@ -1322,7 +1327,7 @@
       <p class="big">チャンネル名を入れて「接続する」を押してください</p>
       <p>そのまま接続すれば匿名で見られます。上の「ログイン（任意）」にトークンを入れると、自分として送信やモデレーションもできます。<br />
       URL（<code>twitch.tv/チャンネル名</code>）を貼っても大丈夫です。</p>
-      <p>名前をタップすると、その人のユーザーカード（この配信でのコメント一覧・累計回数・今日初／初コメかどうか・入室中なら滞在時間）が開きます。カードの中から、その人のコメントを色枠で目立たせることもできます。<br />
+      <p>名前をタップすると、その人のユーザーカード（この配信でのコメント一覧・累計回数・今日初／初コメかどうか・入室中なら滞在時間）が開きます。カードには「通算の記録」もあり、これまでの滞在時間の合計・通算コメント数・ビッツの合計・サブスクの累計月数など、その人の細かい情報が見られます（記録はこのブラウザに保存され、配信が変わっても消えません）。カードの中から、その人のコメントを色枠で目立たせることもできます。<br />
       自分のチャンネル名を含むコメント（メンション）は黄色くハイライトされます。</p>
       <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、数字バーの位置は「数字バーの位置」で変えられます。</p>
       <p>接続すると過去のコメントも最大30件まで遡って表示します。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
@@ -1376,6 +1381,10 @@
       <button class="mini-btn" id="ucCloseBtn" type="button">✕ 閉じる</button>
     </div>
     <div class="uc-meta" id="ucMeta"></div>
+    <div class="uc-life">
+      <div class="uc-life-head">通算の記録<span class="uc-life-sub">このブラウザに保存された、これまでの合計です（上の数字は「この配信だけ」、こちらは配信をまたいだ通算です）</span></div>
+      <div class="uc-meta" id="ucLifetime"></div>
+    </div>
     <div class="uc-actions">
       <button class="mini-btn" id="ucPickBtn" type="button">この人のコメントを目立たせる</button>
     </div>
@@ -1420,7 +1429,7 @@
   <span>同接は約30秒ごとに更新（Twitchサイト表示の赤い数字と同じ値を取得。視聴の開始・終了が数字に反映されるまで数分かかることがあります）／10分アクティブは直近10分のコメント人数です</span>
   <span>接続時間（このビューワーが接続してからの時間）は、上の接続ボタンの横・接続状態の隣に表示します／数字の欄の配信時間は、今の配信が始まってからの時間で、配信の開始時刻から計算します（開始時刻は約30秒ごとに取り直すので、接続したあとに始まった配信にも追随します。オフラインのときは「—」です）</span>
   <span>視聴回数は、配信中のアーカイブに付くTwitch側の集計をそのまま表示しています（約60秒ごとに更新）。アーカイブの動画自体は配信開始直後に作られるので、ライブ中から数えられています。ただしTwitch側の集計はまとめて更新されるため、数字は階段状に増えて反映には遅れがあり、配信終了後もアーカイブ視聴で増え続けます／アーカイブ保存がOFFのチャンネルでは「—」になります</span>
-  <span>コメント回数と滞在時間は、今の配信だけの集計です（新しい配信が始まると数え直しになり、接続時に読み込む過去コメントも、その配信の開始時刻より前のものは数に入りません）。数えるのは、このビューワーが記録した分（接続時に読み込む過去コメント＋接続中のコメント）です。その人の過去のコメント回数を数える公式APIはTwitchにありません</span>
+  <span>コメント回数と滞在時間は、今の配信だけの集計です（新しい配信が始まると数え直しになり、接続時に読み込む過去コメントも、その配信の開始時刻より前のものは数に入りません）。数えるのは、このビューワーが記録した分（接続時に読み込む過去コメント＋接続中のコメント）です。その人の過去のコメント回数を数える公式APIはTwitchにありません。ユーザーカードには別に「通算の記録」があり、滞在時間の合計・通算コメント数・ビッツの合計・サブスクの累計月数やティア・サブギフトの数・引き換え回数などを、配信をまたいで合計して表示します（このブラウザに保存され、配信が変わっても消えません。通算も、このビューワーが見ていた間に記録できた分だけです）</span>
   <span>チャットに入っている人のコメントが対象です（視聴のみの人は表示されません）</span>
   <span>「初めて」の判定は、ライブコメントではTwitchがコメントに付ける初コメ情報（first-msg）を正とし、first-msg が「初めてではない」場合はブラウザの記録による初コメ表示はしません。このブラウザに記録したコメント履歴（名前のみ）は、first-msg が取得できない場合だけの補助です／滞在時間は入室（または最初のコメント）から退室までの時間です</span>
   <span>ログイン情報はこのブラウザに保存され、開くと自動でログイン接続します（「ログアウト（消去）」で消せます）</span>
@@ -1462,8 +1471,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.9";
+  var APP_VERSION="3.10";
   var CHANGELOG={
+    "3.10":{
+      features:["名前をタップして開くユーザーカードに、その人の「通算の記録」を追加した。これまでの滞在時間の合計・通算コメント数・ビッツの合計・サブスクの累計月数やティア・贈った／もらったサブギフトの数・引き換え回数・参加した配信の回数・初めて／最後に確認した日などを表示する。記録はこのブラウザに保存され、配信が変わっても消えません（リストやカード上部の数字は今まで通り「この配信だけ」の集計です）。数えるのは、このビューワーが見ていた間に記録できた分だけです"],
+      fixes:[]
+    },
     "3.9":{
       features:["滞在時間とコメント回数（合計・1人ごとの回数・ユーザーカードのコメント一覧）を、「今の配信だけ」の集計にした。新しい配信が始まると数え直しになり、接続時に読み込む過去コメントも、その配信の開始時刻より前のものは数に入らない"],
       fixes:[]
@@ -1552,7 +1565,7 @@
   var bootHadSavedData=(function(){
     try{
       var keys=["twitchViewerSettings.v1","twitchViewerSettings","twitchViewerLogin.v1",
-                "twitchViewerSeen.v1","twitchViewerSoundData.v1","twitchViewerGate.v1"];
+                "twitchViewerSeen.v1","twitchViewerSoundData.v1","twitchViewerGate.v1","twitchViewerLifetime.v1"];
       for(var i=0;i<keys.length;i++){ if(localStorage.getItem(keys[i])!==null) return true; }
       return false;
     }catch(e){ return false; }
@@ -1906,6 +1919,172 @@
     return h+"時間"+(m%60>0 ? (m%60)+"分" : "");
   }
   loadSeen();
+  /* ---------- lifetime per-user records (kept in this browser) ----------
+     The counts in the chat list and at the top of the user card cover
+     the CURRENT stream only (see resetStreamStats). Separately, this
+     store accumulates each listener's totals across every stream the
+     viewer has watched: total comments, total stay time, total bits,
+     subscription months / gifts as Twitch reports them, redemptions,
+     and the first / last day they were seen. It is keyed channel ->
+     login like the first-comment records, saved to localStorage, and
+     never reset when a stream changes. Only what this viewer actually
+     observed is counted — time before this feature existed, and
+     anything that happened while the viewer was closed, is not in
+     here (the user card says so).
+     Comment counting uses a per-user timestamp watermark (rec.w):
+     history comments re-fetched after a reload carry timestamps at or
+     below the watermark and are not counted twice, while genuinely
+     new comments always carry a newer timestamp and are counted.
+     Stay time is banked when a stay ENDS (PART, a stream restart, or
+     switching channel); the user card adds the in-progress stay of a
+     person who is in chat right now on top of the banked total. */
+  var LIFETIME_KEY="twitchViewerLifetime.v1";
+  var ltData={}; // channel -> { login: rec }
+  var ltSaveTimer=null;
+  function loadLifetime(){
+    try{
+      var j=JSON.parse(localStorage.getItem(LIFETIME_KEY)||"null");
+      if(j && typeof j==="object") ltData=j;
+    }catch(e){}
+  }
+  function saveLifetime(){
+    if(ltSaveTimer) return;
+    ltSaveTimer=setTimeout(function(){
+      ltSaveTimer=null;
+      try{
+        // keep the store bounded: at most 1200 listeners per channel,
+        // dropping the least recently seen first
+        for(var ch in ltData){
+          var users=ltData[ch], keys=Object.keys(users);
+          if(keys.length>1200){
+            keys.sort(function(a,b){ return (users[b].last||0)-(users[a].last||0); });
+            keys.slice(1200).forEach(function(k){ delete users[k]; });
+          }
+        }
+        localStorage.setItem(LIFETIME_KEY, JSON.stringify(ltData));
+      }catch(e){}
+    }, 800);
+  }
+  function ltRec(loginKey, name){
+    if(!ltData[channel]) ltData[channel]={};
+    var rec=ltData[channel][loginKey];
+    if(!rec){
+      rec=ltData[channel][loginKey]={ n:"", c:0, w:0, stay:0, bits:0, subM:0, tier:"", subN:0, giftOut:0, giftIn:0, rd:0, first:0, last:0, streams:0, ls:0 };
+    }
+    if(name) rec.n=name;
+    else if(!rec.n && userRecords[loginKey] && userRecords[loginKey].name) rec.n=userRecords[loginKey].name;
+    return rec;
+  }
+  function ltPeek(loginKey){
+    if(!channel || !loginKey) return null;
+    var byCh=ltData[channel];
+    return (byCh && byCh[loginKey]) ? byCh[loginKey] : null;
+  }
+  function ltStreamsTouch(rec){
+    var start=streamStartMs||statsForStartMs;
+    if(!start) return;
+    if(rec.ls!==start){ rec.ls=start; rec.streams++; }
+  }
+  function ltTouch(loginKey, tsMs){
+    if(!channel || !loginKey) return;
+    var rec=ltRec(loginKey, "");
+    if(!rec.first || tsMs<rec.first) rec.first=tsMs;
+    if(tsMs>rec.last) rec.last=tsMs;
+    ltStreamsTouch(rec);
+    saveLifetime();
+  }
+  function ltComment(loginKey, name, tsMs, tags){
+    if(!channel || !loginKey) return;
+    var rec=ltRec(loginKey, name);
+    if(!rec.first || tsMs<rec.first) rec.first=tsMs;
+    if(tsMs>rec.last) rec.last=tsMs;
+    ltStreamsTouch(rec);
+    // the subscriber badge carries the subscription tenure in months
+    var bm=/subscriber\/(\d+)/.exec((tags && tags.badges) || "");
+    if(bm){ var bmn=parseInt(bm[1],10); if(bmn>rec.subM) rec.subM=bmn; }
+    if(tsMs>rec.w){
+      rec.w=tsMs;
+      rec.c++;
+      var bits=parseInt((tags && tags.bits)||"",10);
+      if(bits>0) rec.bits+=bits;
+    }
+    saveLifetime();
+  }
+  function ltBankStay(loginKey, durMs){
+    if(!channel || !loginKey || !(durMs>0)) return;
+    var rec=ltRec(loginKey, "");
+    rec.stay+=durMs;
+    var now=Date.now();
+    if(!rec.first) rec.first=now;
+    if(now>rec.last) rec.last=now;
+    ltStreamsTouch(rec);
+    saveLifetime();
+  }
+  function ltBankAll(nowMs){
+    if(!channel) return;
+    Object.keys(joinedAt).forEach(function(k){
+      var d=nowMs-joinedAt[k];
+      if(d>0) ltBankStay(k, d);
+    });
+  }
+  function ltTierText(tags){
+    var tr=tags["msg-param-tier"]||tags["msg-param-sub-plan"]||"";
+    if(/prime/i.test(tr)) return "Prime";
+    var n=parseInt(tr,10);
+    if(n>=3000) return "ティア3";
+    if(n>=2000) return "ティア2";
+    if(n>=1000) return "ティア1";
+    return "";
+  }
+  function ltNotice(m, id){
+    if(!channel) return;
+    var login=nickFromPrefix(m.prefix).toLowerCase();
+    if(!login) return;
+    var now=Date.now();
+    if(id==="sub"||id==="resub"){
+      var rec=ltRec(login, m.tags["display-name"]||"");
+      rec.subN++;
+      var cm=parseInt(m.tags["msg-param-cumulative-months"]||"",10);
+      if(cm>rec.subM) rec.subM=cm;
+      var tt=ltTierText(m.tags);
+      if(tt) rec.tier=tt;
+      if(!rec.first) rec.first=now;
+      if(now>rec.last) rec.last=now;
+      ltStreamsTouch(rec);
+      saveLifetime();
+    } else if(id==="subgift"||id==="submysterygift"){
+      // msg-param-sender-count is Twitch's own cumulative count of
+      // gift subs this person has given in the channel
+      var g=ltRec(login, m.tags["display-name"]||"");
+      var sc=parseInt(m.tags["msg-param-sender-count"]||"",10);
+      if(sc>g.giftOut) g.giftOut=sc;
+      if(!g.first) g.first=now;
+      if(now>g.last) g.last=now;
+      ltStreamsTouch(g);
+      saveLifetime();
+      if(id==="subgift"){
+        var recip=(m.tags["msg-param-recipient-user-name"]||"").toLowerCase();
+        if(recip){
+          var r=ltRec(recip, m.tags["msg-param-recipient-display-name"]||"");
+          r.giftIn++;
+          if(!r.first) r.first=now;
+          if(now>r.last) r.last=now;
+          saveLifetime();
+        }
+      }
+    }
+  }
+  function ltRedeem(loginKey){
+    if(!channel || !loginKey) return;
+    var rec=ltRec(loginKey, "");
+    rec.rd++;
+    var now=Date.now();
+    if(!rec.first) rec.first=now;
+    if(now>rec.last) rec.last=now;
+    saveLifetime();
+  }
+  function fmtDay(ts){ return dayKey(ts).replace(/-/g,"/"); }
+  loadLifetime();
   var viewerTimer=null, historyLoading=false;
   // auth state: kept in memory while open, and (at the user's own request for
   // this single-user viewer) persisted in this browser only — see the
@@ -2625,6 +2804,7 @@
     return false;
   }
   function showRedemption(name, loginKey, rewardId, msgId, text, isHistory){
+    ltRedeem(loginKey); // lifetime totals (user card); duplicates never reach here
     var rNear=isNearBottom();
     var rli=document.createElement("li"); rli.className="notice redeem";
     rli.dataset.user=loginKey;
@@ -2673,6 +2853,10 @@
     var loginKey=login.toLowerCase();
     commentCounts[loginKey]=(commentCounts[loginKey]||0)+1;
     var myCount=commentCounts[loginKey];
+    // lifetime totals (user card): counted on the same pass, with a
+    // timestamp watermark so history re-fetched after a reload is not
+    // counted twice
+    ltComment(loginKey, name, tsMs, tags);
     if(!joinedAt[loginKey]) joinedAt[loginKey]=tsMs;
     // a live comment proves the person is in chat right now; past (history)
     // comments do not, so they are not added to the current-participants list
@@ -2967,6 +3151,9 @@
      a per-channel / per-day judgement, not a per-stream one. */
   var statsForStartMs=null;
   function resetStreamStats(startMs){
+    // bank the stays of the stream that just ended into the lifetime
+    // totals before the per-stream stay clocks restart at startMs
+    Object.keys(joinedAt).forEach(function(k){ var d=startMs-joinedAt[k]; if(d>0) ltBankStay(k, d); });
     statsForStartMs=startMs;
     commentCounts={};
     msgCount=0; setStat("msgs", "0");
@@ -3332,7 +3519,7 @@
   function connect(){
     var ch=parseChannel(channelInput.value);
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
-    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
+    if(channel && channel!==ch){ ltBankAll(Date.now()); activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
     syncStreamEmbed(); // point the stream pane (if shown) at this channel
     readAuthInputs();
@@ -3501,6 +3688,9 @@
           noticeText=(whoFallback?whoFallback+" さん":"")+" "+label;
         }
         addNotice(label, noticeText+detailText);
+        // lifetime totals (user card): sub months / tier, gifts given
+        // and received, as Twitch reports them on the notice itself
+        ltNotice(m, id);
         if(noticeShown && evKind) playKindSound(evKind, false);
         // watch streak: when a viewer shares their streak with a resub,
         // Twitch sends it as the msg-param-streak-months tag. Show it
@@ -3549,6 +3739,7 @@
         var jn=nickFromPrefix(m.prefix), jk=jn.toLowerCase();
         if(jk && !joinedAt[jk]) joinedAt[jk]=Date.now();
         if(jk && !ircPresent[jk]) ircPresent[jk]=Date.now();
+        if(jk) ltTouch(jk, Date.now());
         var jtext=jn+" さんが入室しました";
         recordJoinPart("join", jtext);
         if(joinChk.checked) addSystem(jtext);
@@ -3558,6 +3749,8 @@
         var pn=nickFromPrefix(m.prefix), pk=pn.toLowerCase();
         var stayed = (pk && joinedAt[pk]) ? fmtDuration(Date.now()-joinedAt[pk])
           : (connectedAt ? fmtDuration(Date.now()-connectedAt) : null);
+        // the stay is over: bank it into the lifetime totals
+        if(pk && joinedAt[pk]) ltBankStay(pk, Date.now()-joinedAt[pk]);
         if(pk){ delete joinedAt[pk]; delete ircPresent[pk]; }
         var ptext=pn+" さんが退室しました"+(stayed ? "（滞在時間: "+stayed+"）" : "");
         recordJoinPart("part", ptext);
@@ -4779,7 +4972,7 @@
      (UI settings, login, first-comment history, custom sound files)
      into one JSON file from the OLD file, then import that file in
      the NEW file — the name no longer matters. */
-  var TRANSFER_KEYS=[SETTINGS_KEY, SETTINGS_STABLE_KEY, LS_KEY, SEEN_KEY, SOUND_DATA_KEY];
+  var TRANSFER_KEYS=[SETTINGS_KEY, SETTINGS_STABLE_KEY, LS_KEY, SEEN_KEY, SOUND_DATA_KEY, LIFETIME_KEY];
   var transferBtn=$("transferBtn"), transferBodyEl=$("transferBody"),
       transferMsgEl=$("transferMsg"), transferFileEl=$("transferFile");
   function setTransferMsg(text, kind){
@@ -5247,6 +5440,36 @@
     else line("今日初／初コメ", "どちらでもない（今日すでにコメントしています）");
     if(joinedAt[loginKey]) line("いまの状態", "入室中（"+fmtTime(new Date(joinedAt[loginKey]))+"から・滞在 "+fmtDuration(Date.now()-joinedAt[loginKey])+"）");
     else line("いまの状態", "入室中としては記録されていません");
+    // lifetime totals recorded in this browser, across all streams
+    var ltBox=$("ucLifetime"); ltBox.innerHTML="";
+    function lline(label, value){
+      var d=document.createElement("div");
+      var k=document.createElement("span"); k.className="k"; k.textContent=label+"：";
+      d.appendChild(k); d.appendChild(document.createTextNode(value));
+      ltBox.appendChild(d);
+    }
+    var lt=ltPeek(loginKey);
+    if(!lt){
+      lline("記録", "まだありません（このバージョンから、このブラウザに記録を始めます）");
+    } else {
+      lline("通算コメント数", lt.c.toLocaleString("ja-JP")+" 回");
+      var stayTotal=lt.stay+(joinedAt[loginKey] ? Math.max(0, Date.now()-joinedAt[loginKey]) : 0);
+      lline("滞在時間の合計", fmtDuration(stayTotal)+(joinedAt[loginKey] ? "（いま入室中ぶんを含む）" : ""));
+      lline("ビッツの合計", lt.bits.toLocaleString("ja-JP")+" Bits");
+      if(lt.subM>0) lline("サブスク", "累計 "+lt.subM+" ヶ月"+(lt.tier ? "（"+lt.tier+"）" : "")+(lt.subN>0 ? "・サブスク／更新を "+lt.subN+" 回確認" : ""));
+      else if(lt.subN>0) lline("サブスク", "サブスク／更新を "+lt.subN+" 回確認（月数は取得できませんでした）");
+      else lline("サブスク", "記録なし");
+      if(lt.giftOut>0) lline("贈ったサブギフト", "累計 "+lt.giftOut+" 個");
+      if(lt.giftIn>0) lline("もらったサブギフト", lt.giftIn+" 回");
+      if(lt.rd>0) lline("チャンネルポイント引き換え", lt.rd+" 回");
+      if(lt.streams>0) lline("参加した配信", lt.streams+" 回");
+      if(lt.first) lline("初めて確認した日", fmtDay(lt.first));
+      if(lt.last) lline("最後に確認した日", fmtDay(lt.last)+" "+fmtTime(new Date(lt.last)));
+      var ltNote=document.createElement("div");
+      ltNote.style.color="var(--muted)"; ltNote.style.fontSize="12px"; ltNote.style.lineHeight="1.6";
+      ltNote.textContent="※ 通算は、このビューワーが見ていた間に記録できた分だけです（開いていない間や、記録を始める前の分は含まれません）。滞在時間は、退室を確認できた分といま入室中ぶんの合計です。";
+      ltBox.appendChild(ltNote);
+    }
     updateUcPickBtn();
     renderUcSwatches();
     var list=$("ucComments"); list.innerHTML="";
