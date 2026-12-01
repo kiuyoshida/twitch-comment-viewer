@@ -453,6 +453,9 @@
   .update-sec:last-child{margin-bottom:2px}
   .update-sec h3{font-size:14px; margin:0 0 6px; color:var(--accent)}
   .update-list{margin:0; padding-left:20px; font-size:14px; line-height:1.75}
+  /* ---------- stream summary panel （配信おつかれまとめ） ---------- */
+  .summary-line{margin:0 0 6px; font-size:14px; line-height:1.7}
+  .summary-top{margin:0 0 8px; padding-left:22px; font-size:14px; line-height:1.75}
   @media (max-width:560px){
     .settings-overlay{padding:12px 8px}
     .settings-panel{max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); border-radius:13px}
@@ -1051,8 +1054,9 @@
   <button class="mini-btn" id="clearBtn" type="button">🗑 クリア</button>
   <button class="mini-btn" id="colResetBtn" type="button" title="列の並びと幅を初期状態に戻します">↩ 列をリセット</button>
   <button class="mini-btn" id="chattersBtn" type="button" title="チャット参加者を表示します。自分の配信では公式API（Helix）、それ以外はIRCで確認できた参加者を表示します">👥 参加者リスト</button>
+  <button class="mini-btn" id="summaryBtn" type="button" title="直近の配信のまとめ（配信時間・コメント総数・最大同接・初コメ人数・コメント数トップ5・イベント件数）を表示します">📊 まとめ</button>
   <button class="mini-btn" id="badgeCfgBtn" type="button" aria-expanded="false" aria-controls="badgeBody" title="表示するバッジの種類を選べます（選んだ内容は保存されます）">🏅 バッジ設定</button>
-  <button class="mini-btn" id="soundCfgBtn" type="button" aria-expanded="false" aria-controls="soundBody" title="初コメ／今日初／サブスク／ギフト／ビッツ／引き換えなどのときに鳴る効果音の種類・音量・音源ファイルを設定します（設定は保存されます）">🔔 効果音設定</button>
+  <button class="mini-btn" id="soundCfgBtn" type="button" aria-expanded="false" aria-controls="soundBody" title="初コメ／今日初／サブスク／ギフト／ビッツ／引き換え／フォローなどのときに鳴る効果音の種類・音量・音源ファイルを設定します（設定は保存されます）">🔔 効果音設定</button>
   <button class="mini-btn" id="ttsCfgBtn" type="button" aria-expanded="false" aria-controls="ttsBody" title="新しいコメントをブラウザの音声で読み上げます（設定は保存されます）">🔊 読み上げ</button>
   <button class="mini-btn" id="transferBtn" type="button" aria-expanded="false" aria-controls="transferBody" title="設定をファイルに書き出したり、書き出した設定を読み込んだりします。ダウンロードでファイル名が変わって設定が引き継がれないときに使います">💾 設定の移行</button>
   <div class="stats-block">
@@ -1107,7 +1111,7 @@
 <div class="badge-body settings-overlay" id="soundBody" hidden>
   <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="soundPanelTitle">
     <div class="settings-head">
-      <h2 id="soundPanelTitle">🔔 効果音設定<span class="settings-sub">初コメ／今日初／サブスク／ギフト／ビッツ／引き換えなどのときに鳴る音の種類・音量・音源ファイル（設定は保存されます）</span></h2>
+      <h2 id="soundPanelTitle">🔔 効果音設定<span class="settings-sub">初コメ／今日初／サブスク／ギフト／ビッツ／引き換え／フォローなどのときに鳴る音の種類・音量・音源ファイル（設定は保存されます）</span></h2>
       <button class="mini-btn settings-close" type="button" data-close-settings="sound">✕ 閉じる</button>
     </div>
     <div class="settings-content">
@@ -1263,6 +1267,25 @@
         <button class="mini-btn" id="sndAdFileDel" type="button" style="display:none">音源を消す</button>
       </div>
     </div>
+    <div class="sound-kind">
+      <div class="sound-kind-head">
+        <label><input type="checkbox" id="sndFollowOn" /> フォロー（自分のチャンネル）の音</label>
+        <button class="mini-btn" id="sndFollowTest" type="button">▶ テスト再生</button>
+      </div>
+      <div class="sound-kind-ctl">
+        <label>音の種類
+          <select id="sndFollowPreset" aria-label="フォローの音の種類"></select>
+        </label>
+        <label>音量
+          <input type="range" id="sndFollowVol" min="0" max="100" step="1" value="10" aria-label="フォローの音量" />
+          <span id="sndFollowVolVal">10%</span>
+        </label>
+        <label class="mini-btn" for="sndFollowFile">自分の音源ファイルを選ぶ</label>
+        <input type="file" id="sndFollowFile" accept="audio/*" hidden />
+        <span class="sound-file-name" id="sndFollowFileName">未選択</span>
+        <button class="mini-btn" id="sndFollowFileDel" type="button" style="display:none">音源を消す</button>
+      </div>
+    </div>
     <div class="sound-actions">
       <button class="mini-btn" id="soundSwapBtn" type="button">⇄ 2つの音を入れ替える</button>
     </div>
@@ -1388,6 +1411,19 @@
   </div>
 </div>
 
+<div class="settings-overlay" id="summaryBody" hidden>
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="summaryPanelTitle">
+    <div class="settings-head">
+      <h2 id="summaryPanelTitle">配信おつかれさま<span class="settings-sub" id="summaryWhen"></span></h2>
+      <button class="mini-btn settings-close" type="button" id="summaryCloseBtn">✕ 閉じる</button>
+    </div>
+    <div class="settings-content">
+      <div id="summaryContent"></div>
+      <p class="badge-note" id="summaryEmpty" hidden>まだまとめがありません</p>
+    </div>
+  </div>
+</div>
+
 <div id="userCard" role="dialog" aria-modal="true" aria-label="ユーザーカード">
   <div class="uc-panel">
     <div class="uc-head">
@@ -1486,8 +1522,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.11";
+  var APP_VERSION="3.12";
   var CHANGELOG={
+    "3.12":{
+      features:["フォローされたら、コメント欄に「フォロー」の行が出るようにした（自分のチャンネルでログイン中のときだけ。権限が1つ増えたので、次に開いたとき再認証をお願いすることがあります）","配信が終わると、その配信のまとめ（配信時間・コメント総数・最大同接・初コメ人数・コメント数トップ5・サブスクやビッツなどの件数）を表示するようにした。ツールバーの「📊 まとめ」から、保存済みの最新まとめをいつでも見返せます（自動表示は「通知」のオン／オフに従います）"],
+      fixes:[]
+    },
     "3.11":{
       features:["共有チャット（Stream Together）のときに、相手のチャンネルから届いたコメントへ、発信元のチャンネル名が分かる小さい表示（「共有 #チャンネル名」）を付けるようにした。接続中のチャンネル自身のコメントには付きません"],
       fixes:[]
@@ -1671,9 +1711,10 @@
     bits:{ on:true, preset:"coin", vol:10 },
     redeem:{ on:true, preset:"beep2", vol:10 },
     streak:{ on:true, preset:"rising", vol:10 },
-    ad:{ on:true, preset:"notify", vol:10 }
+    ad:{ on:true, preset:"notify", vol:10 },
+    follow:{ on:true, preset:"chime", vol:10 }
   };
-  var SOUND_KIND_IDS=["ever","today","sub","gift","bits","redeem","streak","ad"];
+  var SOUND_KIND_IDS=["ever","today","sub","gift","bits","redeem","streak","ad","follow"];
   /* text-to-speech (読み上げ): new live comments read aloud. on =
      master switch (default OFF), name = read the commenter's name
      too, vary = give each listener their own voice (picked from the
@@ -2244,8 +2285,14 @@
          instant version of the chat-column 「配信開始」/「配信終了」
          rows — the ~30 s poll detects the same transitions on any
          channel, and noteStreamState announces each one only once.
+       - new followers (channel.follow, version 2): shown as a
+         「フォロー」 row in the chat column. Version 2 names both the
+         broadcaster and a moderator in its condition; the moderator
+         is the logged-in user themself, and the subscription needs
+         the moderator:read:followers scope.
      Subscribing requires a token belonging to the channel owner with
-     the channel:read:redemptions / channel:read:ads scopes, so this
+     the channel:read:redemptions / channel:read:ads /
+     moderator:read:followers scopes, so this
      only runs while logged in and watching your own channel. The
      connection is a plain WebSocket to eventsub.wss.twitch.tv: the
      session_welcome message hands over a session id, and each
@@ -2253,10 +2300,11 @@
      as the transport. Notifications are de-duplicated (Twitch may
      redeliver), and a keepalive watchdog reconnects a session that
      has gone silent. */
-  var esWs=null, esForChannel="", esAuthNoted=false, esRedeemAuthNoted=false, esRetryTimer=null,
+  var esWs=null, esForChannel="", esAuthNoted=false, esRedeemAuthNoted=false, esFollowAuthNoted=false, esFollowDead=false, esRetryTimer=null,
       esWatchdogTimer=null, esLastMsgAt=0, esKeepaliveSec=10, esUrl="",
       esSeenAds={}, // message id / started_at key -> ms shown (dedupe)
-      esSeenRedeems={}; // redemption id -> ms shown (EventSub redelivery dedupe)
+      esSeenRedeems={}, // redemption id -> ms shown (EventSub redelivery dedupe)
+      esSeenFollows={}; // follower user id -> ms shown (EventSub redelivery dedupe)
   function stopEventSub(){
     if(esRetryTimer){ clearTimeout(esRetryTimer); esRetryTimer=null; }
     if(esWatchdogTimer){ clearInterval(esWatchdogTimer); esWatchdogTimer=null; }
@@ -2297,7 +2345,7 @@
       if(meta.message_type==="session_welcome"){
         var sess=payload.session||{};
         if(typeof sess.keepalive_timeout_seconds==="number" && sess.keepalive_timeout_seconds>0) esKeepaliveSec=sess.keepalive_timeout_seconds;
-        if(sess.id){ subscribeAdBreak(sess.id, sock); subscribeRedemptions(sess.id, sock); subscribeStreamEvents(sess.id, sock); }
+        if(sess.id){ subscribeAdBreak(sess.id, sock); subscribeRedemptions(sess.id, sock); subscribeStreamEvents(sess.id, sock); subscribeFollows(sess.id, sock); }
         return;
       }
       if(meta.message_type==="session_reconnect"){
@@ -2328,6 +2376,10 @@
         } else {
           noteStreamState(null);
         }
+        return;
+      }
+      if(payload.subscription.type==="channel.follow"){
+        handleFollowEvent(evt, meta);
         return;
       }
       if(payload.subscription.type!=="channel.ad_break.begin") return;
@@ -2430,6 +2482,56 @@
         // otherwise: leave the connection up; the poll covers it
       }).catch(function(){ /* leave the connection up; the poll covers it */ });
     });
+  }
+  function subscribeFollows(sessionId, sock){
+    // channel.follow (version 2): the condition names the broadcaster
+    // (the connected channel — this connection only ever serves the
+    // own channel, so it is the logged-in user) AND a moderator of
+    // that channel, which is the logged-in user themself. Needs the
+    // moderator:read:followers scope. A 401/403 means the saved token
+    // predates that scope: stop ONLY this feed (the redemption / ad
+    // subscriptions sharing the socket keep working), say so once,
+    // and never retry it on later sessions.
+    if(esFollowDead) return;
+    fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
+      method:"POST",
+      headers:{ "Client-Id":auth.clientId, "Authorization":"Bearer "+auth.token, "Content-Type":"application/json" },
+      body:JSON.stringify({
+        type:"channel.follow", version:"2",
+        condition:{ broadcaster_user_id:auth.userId, moderator_user_id:auth.userId },
+        transport:{ method:"websocket", session_id:sessionId }
+      })
+    }).then(function(r){
+      if(r.status===202 || r.status===409) return; // subscribed (409: one already exists)
+      if(r.status===401 || r.status===403){
+        esFollowDead=true;
+        if(!esFollowAuthNoted){
+          esFollowAuthNoted=true;
+          addSystem("フォロー通知を表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、「① 許可ページを開く」を押してください。許可するとこのページに戻って、自動で再接続します。", true);
+        }
+        return;
+      }
+      // any other failure: leave the connection up; the follow feed
+      // is retried on the next EventSub session
+    }).catch(function(){ /* leave the connection up */ });
+  }
+  function handleFollowEvent(evt, meta){
+    var login=(evt.user_login||"").toLowerCase();
+    if(!login) return;
+    // EventSub delivery is at-least-once: the same follow (same
+    // follower) may be delivered twice — show it once.
+    var dedupeKey=evt.user_id||(meta && meta.message_id)||login;
+    var now=Date.now();
+    for(var k in esSeenFollows){ if(now-esSeenFollows[k]>10*60*1000) delete esSeenFollows[k]; }
+    if(dedupeKey && esSeenFollows[dedupeKey]) return;
+    if(dedupeKey) esSeenFollows[dedupeKey]=now;
+    // stream summary: count the follow for this stream (counted even
+    // when the row itself is hidden by the 通知 toggle)
+    var fAcc=sumEnsure();
+    if(fAcc){ fAcc.follows++; fAcc.lastTs=now; sumTouch(); }
+    if(!noticeChk.checked) return; // follow rows follow the 通知 toggle, like subs/ads
+    addNotice("フォロー", (evt.user_name||evt.user_login||login)+"さんがフォローしました");
+    playKindSound("follow", false);
   }
   function handleRedemptionEvent(evt, meta){
     var login=(evt.user_login||"").toLowerCase();
@@ -2824,6 +2926,10 @@
   }
   function showRedemption(name, loginKey, rewardId, msgId, text, isHistory){
     ltRedeem(loginKey); // lifetime totals (user card); duplicates never reach here
+    // stream summary: one redemption for this stream (all sources
+    // funnel through here, duplicates never reach here)
+    var rAcc=sumEnsure();
+    if(rAcc){ rAcc.redeems++; rAcc.lastTs=Date.now(); sumTouch(); }
     var rNear=isNearBottom();
     var rli=document.createElement("li"); rli.className="notice redeem";
     rli.dataset.user=loginKey;
@@ -2993,6 +3099,10 @@
     else if(fmTag==="0" && !urec.everConfirmed){ urec.firstEver=false; }
     urec.comments.push({ ts:tsMs, text:text });
     if(urec.comments.length>300) urec.comments.shift();
+    // stream summary tallies for this stream (total, per-user counts,
+    // first-comment flags, bits) — history counted for this stream
+    // goes through the same pass, like the aggregates above
+    sumAccumulateComment(loginKey, name, firstFlags, parseInt(tags.bits||"",10)||0, tsMs);
     // count-only pass (older history): the bookkeeping above — per-user
     // count, user-card record, first-comment record, 10-min active — is
     // all that runs. Nothing is drawn, no sound plays, no translation.
@@ -3288,6 +3398,10 @@
         // which case it restarts from zero for the new stream
         if(statsForStartMs==null) statsForStartMs=ms;
         else if(Math.abs(ms-statsForStartMs)>=120000) resetStreamStats(ms);
+        // stream summary: bind the accumulator to this stream (a
+        // leftover from a stream whose end was never seen is saved
+        // silently as that stream's latest summary — no panel)
+        sumBindToStream(ms);
       } else {
         announcedStartMs=null; // offline at connect: nothing to announce
       }
@@ -3299,12 +3413,19 @@
       return;
     }
     if(prev===ms) return;
-    if(prev!=null) showStreamEndRow(prev);
+    if(prev!=null){
+      showStreamEndRow(prev);
+      // the stream ended while connected: finalise its summary
+      // (saved per channel; the panel follows the 通知 toggle)
+      sumEnsure();
+      finalizeSummary(true);
+    }
     if(ms!=null){
       showStreamStartRow(ms);
       // a new stream started while connected: the aggregates restart
       // from zero so counts and stay times cover this stream only
       resetStreamStats(ms);
+      sumBindToStream(ms);
     }
     announcedStartMs=ms;
   }
@@ -3347,6 +3468,179 @@
     // after calling this, so the — only shows while truly stopped)
     setStat("stream", "—");
   }
+
+  /* ---------- stream summary （配信おつかれまとめ) ----------
+     Per-stream tallies beyond the on-screen aggregates: the peak
+     viewer count (updated on every viewer poll), how many distinct
+     listeners had a 今日初 / ★初コメ flag in this stream, and the
+     event counts (subs / gifts / bits total / redemptions /
+     follows). Comments and per-user counts are tallied here too, so
+     a finished summary is fully self-contained. The accumulator for
+     the stream being watched is mirrored to localStorage (pending),
+     so if the viewer is closed mid-stream — before the end can be
+     detected — the tallies survive; when the NEXT stream's start is
+     confirmed, that leftover is saved silently as the channel's
+     latest summary (no panel). When the end IS detected while
+     connected, the summary is finalised, saved per channel as the
+     latest, and shown in a panel — but only when the 通知 toggle is
+     on; the toolbar 「📊 まとめ」 button reopens the saved latest
+     summary at any time. */
+  var SUM_LATEST_KEY="twitchViewerSummary.v1";
+  var SUM_PENDING_KEY="twitchViewerPendingSummary.v1";
+  var sumCur=null; // accumulator for the stream being watched now
+  var sumSaveTimer=null;
+  function sumNewAcc(startMs){
+    return { startMs:startMs||0, lastTs:0, comments:0, maxViewers:0, first:{}, counts:{}, subs:0, gifts:0, bits:0, redeems:0, follows:0 };
+  }
+  function sumReadStore(key){
+    try{ var j=JSON.parse(localStorage.getItem(key)||"null"); return (j && typeof j==="object") ? j : {}; }catch(e){ return {}; }
+  }
+  function sumWriteStore(key, store){
+    try{ localStorage.setItem(key, JSON.stringify(store)); }catch(e){}
+  }
+  function sumEnsure(){
+    if(sumCur || !channel) return sumCur;
+    var p=sumReadStore(SUM_PENDING_KEY)[channel];
+    if(p && typeof p==="object" && typeof p.comments==="number"){
+      sumCur={ startMs:p.startMs||0, lastTs:p.lastTs||0, comments:p.comments||0, maxViewers:p.maxViewers||0,
+        first:(p.first && typeof p.first==="object") ? p.first : {},
+        counts:(p.counts && typeof p.counts==="object") ? p.counts : {},
+        subs:p.subs||0, gifts:p.gifts||0, bits:p.bits||0, redeems:p.redeems||0, follows:p.follows||0 };
+    } else {
+      sumCur=sumNewAcc(statsForStartMs||streamStartMs||0);
+    }
+    return sumCur;
+  }
+  function sumTouch(){
+    if(sumSaveTimer) return;
+    sumSaveTimer=setTimeout(function(){
+      sumSaveTimer=null;
+      if(!sumCur || !channel) return;
+      var store=sumReadStore(SUM_PENDING_KEY);
+      store[channel]=sumCur;
+      sumWriteStore(SUM_PENDING_KEY, store);
+    }, 800);
+  }
+  function sumClearPending(){
+    if(!channel) return;
+    var store=sumReadStore(SUM_PENDING_KEY);
+    if(store[channel]){ delete store[channel]; sumWriteStore(SUM_PENDING_KEY, store); }
+  }
+  // bind the accumulator to the stream whose start was just
+  // confirmed: a leftover from a different (earlier) stream is
+  // finalised silently first; a start-less accumulator adopts this
+  // stream's start.
+  function sumBindToStream(ms){
+    sumEnsure();
+    if(sumCur && sumCur.startMs && Math.abs(ms-sumCur.startMs)>=120000) finalizeSummary(false);
+    if(!sumCur){ sumCur=sumNewAcc(ms); sumTouch(); }
+    else if(!sumCur.startMs){ sumCur.startMs=ms; sumTouch(); }
+  }
+  function sumAccumulateComment(loginKey, name, firstFlags, bitsAmt, tsMs){
+    var acc=sumEnsure(); if(!acc) return;
+    acc.comments++;
+    if(tsMs && tsMs>acc.lastTs) acc.lastTs=tsMs;
+    var c=acc.counts[loginKey];
+    if(!c) c=acc.counts[loginKey]={ n:name||loginKey, c:0 };
+    if(name) c.n=name;
+    c.c++;
+    if(firstFlags && (firstFlags.firstEver || firstFlags.firstToday)) acc.first[loginKey]=true;
+    if(bitsAmt>0) acc.bits+=bitsAmt;
+    sumTouch();
+  }
+  function sumNoteViewers(n){
+    if(!sumCur) return;
+    if(typeof n==="number" && n>sumCur.maxViewers){ sumCur.maxViewers=n; sumTouch(); }
+  }
+  function finalizeSummary(showPanel){
+    var acc=sumCur; sumCur=null;
+    sumClearPending();
+    if(!acc || !channel || !acc.startMs) return;
+    var hasData = acc.comments>0 || acc.subs>0 || acc.gifts>0 || acc.bits>0 || acc.redeems>0 || acc.follows>0;
+    // a silently-saved leftover with nothing in it is not a summary
+    if(!hasData && !showPanel) return;
+    var endMs = showPanel ? Date.now() : (acc.lastTs||Date.now());
+    var top=Object.keys(acc.counts).map(function(k){ return { n:acc.counts[k].n||k, c:acc.counts[k].c||0 }; })
+      .sort(function(a,b){ return b.c-a.c; }).slice(0,5);
+    var rec={ startMs:acc.startMs, endMs:endMs, durationMs:Math.max(0, endMs-acc.startMs),
+      comments:acc.comments, maxViewers:acc.maxViewers, firstCount:Object.keys(acc.first).length,
+      top:top, subs:acc.subs, gifts:acc.gifts, bits:acc.bits, redeems:acc.redeems, follows:acc.follows };
+    var store=sumReadStore(SUM_LATEST_KEY);
+    store[channel]=rec;
+    sumWriteStore(SUM_LATEST_KEY, store);
+    if(showPanel && noticeChk.checked) showSummaryPanel(rec);
+  }
+  function latestSummary(){
+    if(!channel) return null;
+    var rec=sumReadStore(SUM_LATEST_KEY)[channel];
+    return (rec && typeof rec==="object") ? rec : null;
+  }
+  /* ----- summary panel (same look as the update-notes panel) ----- */
+  var summaryBodyEl=$("summaryBody");
+  function showSummaryPanel(rec){
+    if(!summaryBodyEl) return;
+    var content=$("summaryContent"), empty=$("summaryEmpty"), when=$("summaryWhen");
+    content.innerHTML="";
+    if(!rec){
+      if(when) when.textContent="";
+      if(empty) empty.hidden=false;
+      summaryBodyEl.hidden=false;
+      return;
+    }
+    if(empty) empty.hidden=true;
+    if(when) when.textContent=new Date(rec.startMs).toLocaleDateString("ja-JP")+" "+fmtTime(new Date(rec.startMs))+" 開始の配信";
+    [
+      ["配信時間", fmtElapsedMs(rec.durationMs||0)],
+      ["コメント総数", (rec.comments||0).toLocaleString("ja-JP")],
+      ["最大同接", rec.maxViewers>0 ? rec.maxViewers.toLocaleString("ja-JP")+"人" : "—"],
+      ["初コメ人数", (rec.firstCount||0).toLocaleString("ja-JP")+"人"]
+    ].forEach(function(pair){
+      var p=document.createElement("p"); p.className="summary-line";
+      var b=document.createElement("b"); b.textContent=pair[0]+"：";
+      p.appendChild(b); p.appendChild(document.createTextNode(pair[1]));
+      content.appendChild(p);
+    });
+    var tp=document.createElement("p"); tp.className="summary-line";
+    var tb=document.createElement("b"); tb.textContent="コメント数トップ5：";
+    tp.appendChild(tb);
+    content.appendChild(tp);
+    if(rec.top && rec.top.length){
+      var ol=document.createElement("ol"); ol.className="summary-top";
+      rec.top.forEach(function(t){
+        var li=document.createElement("li");
+        li.textContent=t.n+"（"+(t.c||0).toLocaleString("ja-JP")+"件）";
+        ol.appendChild(li);
+      });
+      content.appendChild(ol);
+    } else {
+      var np=document.createElement("p"); np.className="summary-line";
+      np.textContent="コメントはありませんでした";
+      content.appendChild(np);
+    }
+    var ev=document.createElement("p"); ev.className="summary-line";
+    var eb=document.createElement("b"); eb.textContent="イベント：";
+    ev.appendChild(eb);
+    ev.appendChild(document.createTextNode(
+      "サブ"+(rec.subs||0)+"件・ギフト"+(rec.gifts||0)+"件・ビッツ"+(rec.bits||0).toLocaleString("ja-JP")+"・引き換え"+(rec.redeems||0)+"件・フォロー"+(rec.follows||0)+"件"));
+    content.appendChild(ev);
+    summaryBodyEl.hidden=false;
+  }
+  if(summaryBodyEl){
+    $("summaryCloseBtn").addEventListener("click", function(){ summaryBodyEl.hidden=true; });
+    // a tap on the dimmed backdrop (not on the panel itself) closes too
+    summaryBodyEl.addEventListener("click", function(e){
+      if(e.target===summaryBodyEl) summaryBodyEl.hidden=true;
+    });
+    // Esc closes the panel (capture phase, like the update panel)
+    document.addEventListener("keydown", function(e){
+      if(e.key==="Escape" && !summaryBodyEl.hidden){
+        e.stopPropagation();
+        summaryBodyEl.hidden=true;
+      }
+    }, true);
+  }
+  var summaryBtn=$("summaryBtn");
+  if(summaryBtn) summaryBtn.addEventListener("click", function(){ showSummaryPanel(latestSummary()); });
 
   /* ---------- past comments (history) on connect ---------- */
   // Twitch IRC itself sends no history, so recent comments are fetched from
@@ -3437,7 +3731,7 @@
   // can lag minutes behind) is only the last resort. Twitch says a
   // start/stop can take up to a few minutes to be reflected, so no
   // source can match the on-page number at every single second.
-  function showViewerCount(n){ setStat("viewer", n.toLocaleString("ja-JP")+"人"); }
+  function showViewerCount(n){ setStat("viewer", n.toLocaleString("ja-JP")+"人"); sumNoteViewers(n); }
   function fetchViewerGql(){
     return gqlFetch("query($login:String!){ user(login:$login){ stream { viewersCount } } }", { login:channel })
       .then(function(j){
@@ -3626,7 +3920,7 @@
   function connect(){
     var ch=parseChannel(channelInput.value);
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
-    if(channel && channel!==ch){ ltBankAll(Date.now()); activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; ownRoomId=""; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
+    if(channel && channel!==ch){ ltBankAll(Date.now()); activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; sumCur=null; ownRoomId=""; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
     syncStreamEmbed(); // point the stream pane (if shown) at this channel
     readAuthInputs();
@@ -3798,6 +4092,17 @@
         // lifetime totals (user card): sub months / tier, gifts given
         // and received, as Twitch reports them on the notice itself
         ltNotice(m, id);
+        // stream summary: sub / gift counts for this stream (a
+        // mystery gift counts once per recipient, like the row says)
+        var nAcc=sumEnsure();
+        if(nAcc){
+          if(id==="sub"||id==="resub"){ nAcc.subs++; nAcc.lastTs=Date.now(); sumTouch(); }
+          else if(id==="subgift"){ nAcc.gifts++; nAcc.lastTs=Date.now(); sumTouch(); }
+          else if(id==="submysterygift"){
+            var mgc=parseInt(m.tags["msg-param-mass-gift-count"]||"",10);
+            nAcc.gifts+=(mgc>0 ? mgc : 1); nAcc.lastTs=Date.now(); sumTouch();
+          }
+        }
         if(noticeShown && evKind) playKindSound(evKind, false);
         // watch streak: when a viewer shares their streak with a resub,
         // Twitch sends it as the msg-param-streak-months tag. Show it
@@ -3881,7 +4186,7 @@
   }
 
   /* ---------- auth (optional login) ---------- */
-  var SCOPES="chat:read chat:edit moderator:read:chatters moderator:manage:chat_messages moderator:manage:banned_users channel:manage:broadcast user:read:subscriptions channel:read:redemptions channel:read:ads";
+  var SCOPES="chat:read chat:edit moderator:read:chatters moderator:manage:chat_messages moderator:manage:banned_users channel:manage:broadcast user:read:subscriptions channel:read:redemptions channel:read:ads moderator:read:followers";
   function stripToken(t){ return (t||"").trim().replace(/^oauth:/i,""); }
   /* ---------- login persistence (this browser only) ---------- */
   var LS_KEY="twitchViewerLogin.v1";
@@ -3973,7 +4278,7 @@
         updateAuthUI();
         saveLogin(); // remember for next time (this browser only)
         loadBadgeArt(); // token/Client ID may only have become known now
-        maybeStartEventSub(); // own-channel EventSub feeds (redemptions + ad breaks) may only be startable now
+        maybeStartEventSub(); // own-channel EventSub feeds (redemptions + ad breaks + follows) may only be startable now
         if(autoConnect && !isAuthed) connect();
         return true;
       })
@@ -4580,8 +4885,8 @@
     else if(firstFlags.firstToday) playKindSound("today", false);
   }
   /* ----- sound settings panel wiring ----- */
-  var SOUND_PREFIX={ ever:"sndEver", today:"sndToday", sub:"sndSub", gift:"sndGift", bits:"sndBits", redeem:"sndRedeem", streak:"sndStreak", ad:"sndAd" };
-  var SOUND_DEFAULT_PRESET={ ever:"fanfare", today:"chime", sub:"chime", gift:"bell", bits:"coin", redeem:"beep2", streak:"rising", ad:"notify" };
+  var SOUND_PREFIX={ ever:"sndEver", today:"sndToday", sub:"sndSub", gift:"sndGift", bits:"sndBits", redeem:"sndRedeem", streak:"sndStreak", ad:"sndAd", follow:"sndFollow" };
+  var SOUND_DEFAULT_PRESET={ ever:"fanfare", today:"chime", sub:"chime", gift:"bell", bits:"coin", redeem:"beep2", streak:"rising", ad:"notify", follow:"chime" };
   function soundEls(kind){
     var p = SOUND_PREFIX[kind] || "sndEver";
     return {
@@ -6013,7 +6318,8 @@
   // force_verify=true is load-bearing for scope upgrades: without it,
   // a user who already authorized this app is redirected straight back
   // with a token carrying only the previously granted scopes, so a
-  // newly added scope (channel:read:redemptions, channel:read:ads)
+  // newly added scope (channel:read:redemptions, channel:read:ads,
+  // moderator:read:followers)
   // could never actually be granted by following the re-auth guidance.
   function gateStartAuth(){
     var state=gateMakeState();
