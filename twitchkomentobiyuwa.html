@@ -1168,6 +1168,8 @@
       <span class="stat" title="直近10分間にコメントした人数（同じ人は1人として数えます。過去コメント分も時刻が10分以内なら含みます）">10分アクティブ <b id="activeCount" class="stat-num" data-stat="active" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
       <span class="stat">コメント <b id="msgCount" class="stat-num" data-stat="msgs" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0</b></span>
       <span class="stat" title="今の配信が始まってからの時間です（配信の開始時刻から計算します。開始時刻は約30秒ごとに取り直すので、接続したあとに配信が始まっても反映されます。オフラインのときは「—」になります）">配信時間 <b id="streamElapsed" class="stat-num" data-stat="stream" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">—</b></span>
+      <span class="stat" title="直近10分以内に入室または退室した人数（同じ人が10分の間に何度入退室しても1人として数えます。接続した時点で既にいた人は数えません）">10分入退室 <b id="move10Count" class="stat-num" data-stat="move10" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
+      <span class="stat" title="今の配信が始まってから入室した人数の合計（1人につき、この配信では1回だけ数えます。何度入り直しても増えません。新しい配信が始まると0から。同じ配信の途中なら、再読み込みしても続きます）">この配信の入室 <b id="streamJoinCount" class="stat-num" data-stat="streamJoin" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
     </div>
   </div>
 </div>
@@ -1545,7 +1547,7 @@
       <p>名前をタップすると、その人のユーザーカード（この配信でのコメント一覧・累計回数・今日初／初コメかどうか・入室中なら滞在時間）が開きます。カードには「通算の記録」もあり、これまでの滞在時間の合計・通算コメント数・ビッツの合計・サブスクの累計月数など、その人の細かい情報が見られます（記録はこのブラウザに保存され、配信が変わっても消えません）。カードの中から、その人のコメントを色枠で目立たせることもできます。<br />
       自分のチャンネル名を含むコメント（メンション）は黄色くハイライトされます。</p>
       <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、数字バーの位置は「数字バーの位置」で変えられます。</p>
-      <p>接続すると過去のコメントも最大30件まで遡って表示します（その配信が始まってからのサブスク・サブギフト・ビッツ・連続視聴・チャンネルポイント引き換えなどのイベントも、コメントと時系列で一緒に表示します。配信開始より前の分は表示しません）。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
+      <p>接続すると過去のコメントも最大30件まで遡って表示します（その配信が始まってからのサブスク・サブギフト・ビッツ・連続視聴・チャンネルポイント引き換えなどのイベントも、コメントと時系列で一緒に表示します。配信開始より前の分は表示しません）。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数、直近10分間に入室・退室した人数（10分入退室）、今の配信が始まってから入室した人数の合計（この配信の入室。1人につき1回だけ数えます）も表示します。</p>
       <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。配信が始まったとき・終わったときも行が出ます（接続した時点で既に配信中なら、その開始時刻の行が出ます。ビューワーを切断しただけでは終了の行は出ません）。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
       <p>入退室だけ見たいときは「入退室を開く」で、画面右のパネルに出せます（ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます）。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・配信時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
       <p>ツールバーの「🖥 配信＋コメント」を押すと、配信画面（Twitchのプレイヤー）をコメントの横に並べて、本来のTwitchの配信画面のような形で見られます（左が配信画面・右がコメント）。「配信画面の位置」で、配信画面を左・右・上・下のどこに置くか選べます。もう一度「🖥 配信＋コメント」を押すと、元のコメントだけの形に戻ります。選んだ並びは保存され、次回開いたときもそのままです。配信画面とコメントの間にある仕切りはドラッグで動かせて、大きさの比率を好きに変えられます（比率も保存されます）。初期状態では、配信画面が16:9に収まる比率になっていて、コメント欄は残りの幅いっぱいに広がります（画面が小さいときは、コメント欄の最低幅を優先します）。仕切りをダブルクリックすると、その初期比率に戻ります。画面が狭いときは、配信画面とコメントが上下に並びます（左／上を選ぶと配信画面が上、右／下を選ぶと下になります）。</p>
@@ -1709,8 +1711,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.20";
+  var APP_VERSION="3.21";
   var CHANGELOG={
+    "3.21":{
+      features:["数字バーに「10分入退室」と「この配信の入室」を追加した。「10分入退室」は直近10分以内に入室または退室した人数（同じ人は1人として数えます）、「この配信の入室」は今の配信が始まってから入室した人数の合計（1人につき1回だけ。新しい配信が始まると0からで、同じ配信の途中なら再読み込みしても続きます）。どちらも他の数字と同じくクリックで隠せます","最後に接続していたチャンネルと接続状態を保存するようにした。前回閉じたときに接続中だった場合は、次に開いてサブスク確認が済むと自動で再接続します（切断して閉じた場合はチャンネル名だけ復元）。配信の位置・仕切りの大きさ・列の並びや幅・数字バーの位置などの配置も、終了時に保存されて次回そのまま復元されます"],
+      fixes:[]
+    },
     "3.20":{
       features:[],
       fixes:["「配信＋コメント」で配信画面を下（コメントを上）にしたとき、小さいウィンドウで配信画面が大きくなりすぎるのを直した。ウィンドウの高さの中でコメントと配信が必ず収まるようになり、配信画面は残りの高さに合わせて縮みます（映像はその枠の中でレターボックス表示）"]
@@ -1854,6 +1860,78 @@
   var userBgColors={}; // login(lower) -> CSS background colour for that listener's comment rows (picked from the palette in the user card; persisted with the UI settings)
   var pending=[]; // paused queue
   var activeUsers={}; // login(lower) -> last comment timestamp (ms), for 10-min active count
+  var move10Users={}; // login(lower) -> last JOIN/PART timestamp (ms) actually observed after connecting, for the 10-min join/part count (same person counted once)
+  /* this stream's joins: people who JOINed during the current
+     stream session, one count per person per stream (rejoining
+     never adds). Persisted per channel together with the stream's
+     start time, so a reload in the middle of the same stream keeps
+     the count; when a different stream start is confirmed, the
+     count restarts from zero (see bindStreamJoins). Only JOINs
+     observed live after connecting count — the NAMES bulk list of
+     people already present at connect time is never counted, and
+     joins observed before the stream started are never counted
+     either (see sjPending). */
+  var STREAM_JOIN_KEY="twitchViewerStreamJoins.v1";
+  var streamJoinData={}; // channel -> { start: ms (0 = not bound to a stream yet), users:{ login(lower): true } }
+  var sjPending={}; // login(lower) -> observed timestamp (ms): joins seen while the current stream's start is not confirmed yet. Held back from the count; bindStreamJoins adopts only those observed at/after the stream's start and drops the rest.
+  var streamJoinSaveTimer=null;
+  function loadStreamJoins(){
+    try{
+      var j=JSON.parse(localStorage.getItem(STREAM_JOIN_KEY)||"null");
+      if(j && typeof j==="object") streamJoinData=j;
+    }catch(e){}
+  }
+  function saveStreamJoins(){
+    if(streamJoinSaveTimer) return;
+    streamJoinSaveTimer=setTimeout(function(){
+      streamJoinSaveTimer=null;
+      try{ localStorage.setItem(STREAM_JOIN_KEY, JSON.stringify(streamJoinData)); }catch(e){}
+    }, 800);
+  }
+  function streamJoinRec(){
+    if(!channel) return null;
+    var rec=streamJoinData[channel];
+    if(!rec || typeof rec!=="object" || !rec.users) rec=streamJoinData[channel]={ start:0, users:{} };
+    return rec;
+  }
+  function renderStreamJoin(){
+    var rec=channel ? streamJoinRec() : null;
+    setStat("streamJoin", (rec ? Object.keys(rec.users).length : 0)+"人");
+  }
+  function trackStreamJoin(loginKey){
+    if(!loginKey || !channel) return;
+    var rec=streamJoinRec();
+    // stream start not confirmed yet: hold the join as pending
+    // (with its observed time) instead of counting it right away
+    if(!rec.start){ sjPending[loginKey]=Date.now(); return; }
+    if(rec.users[loginKey]){ renderStreamJoin(); return; }
+    rec.users[loginKey]=true;
+    saveStreamJoins();
+    renderStreamJoin();
+  }
+  // Bind the join count to a confirmed stream start: the same start
+  // (within the 2-minute tolerance noteStreamState uses) keeps the
+  // people counted so far — including across a mid-stream reload —
+  // while a different start means a new stream and a fresh count.
+  // A record not yet bound to any start (start 0) adopts this
+  // stream, taking in only the pending joins observed at or after
+  // the stream's start; joins seen before it began are dropped.
+  function bindStreamJoins(startMs){
+    if(!channel || startMs==null) return;
+    var rec=streamJoinRec();
+    if(rec.start && Math.abs(rec.start-startMs)<120000){
+      if(rec.start!==startMs){ rec.start=startMs; saveStreamJoins(); }
+    } else if(!rec.start){
+      rec.start=startMs;
+      for(var k in sjPending){ if(sjPending[k]>=startMs-2000) rec.users[k]=true; }
+      saveStreamJoins();
+    } else {
+      rec.users={}; rec.start=startMs; saveStreamJoins();
+    }
+    sjPending={};
+    renderStreamJoin();
+  }
+  loadStreamJoins();
   var seenMsgIds={}; // message id -> true, to avoid showing the same comment twice (history + live)
   var commentCounts={}; // login(lower) -> number of comments in this stream session
   var userRecords={}; // login(lower) -> {name, color, firstToday, firstEver, comments:[{ts,text}]} for the user card
@@ -2030,6 +2108,15 @@
     }
     return null;
   }
+  /* whether the viewer was connected (or trying to reconnect) when
+     the page was last closed. Restored at startup: after the gate,
+     the viewer auto-reconnects to the last channel only when this
+     is true; a user who pressed 切断 before closing gets the
+     channel name back but no connection. Saved with the settings;
+     for saves from before this field existed it defaults to true,
+     which was the web edition's previous always-reconnect
+     behaviour. */
+  var wasConnected=false;
   function persistSettingsNow(){
       try{
         var g=function(id){ return document.getElementById(id); };
@@ -2037,6 +2124,7 @@
         var payload=JSON.stringify({
           _v:SETTINGS_VERSION,
           channel:(channelInput.value||"").trim(),
+          wasConnected:wasConnected,
           autoScroll:autoScrollChk.checked, notice:noticeChk.checked, join:joinChk.checked,
           translate: tr ? !!tr.checked : false,
           filter:filterInput.value, ng:ngInput.value,
@@ -2090,6 +2178,7 @@
     var s=readStoredSettings();
     if(!s || typeof s!=="object") return;
     var savedV = typeof s._v==="number" ? s._v : 0;
+    wasConnected = (typeof s.wasConnected==="boolean") ? s.wasConnected : true;
     // value migrations are scoped to the version that introduced the new
     // default: font/stat defaults changed at v2, the sound volume
     // default (80% -> 10%) changed at v3
@@ -3158,6 +3247,23 @@
     if(!activeUsers[key] || activeUsers[key]<tsMs) activeUsers[key]=tsMs;
     updateActiveCount();
   }
+  /* ---------- 10-min join/part count + this stream's joins ---------- */
+  // move10Users holds the last JOIN/PART time per person actually
+  // observed after connecting; entries older than 10 minutes fall
+  // out on the periodic refresh, so the number decays on its own.
+  function updateMove10Count(){
+    var cutoff=Date.now()-10*60*1000, c=0, k;
+    for(k in move10Users){
+      if(move10Users[k]>=cutoff) c++; else delete move10Users[k];
+    }
+    setStat("move10", c+"人");
+  }
+  setInterval(updateMove10Count, 15000);
+  function trackMove10(loginKey){
+    if(!loginKey) return;
+    move10Users[loginKey]=Date.now();
+    updateMove10Count();
+  }
   // highlight (or un-highlight) the picked user's comments everywhere
   function applyPick(){
     Array.prototype.forEach.call(chatEl.querySelectorAll(".msg"), function(el){
@@ -3779,6 +3885,9 @@
         // which case it restarts from zero for the new stream
         if(statsForStartMs==null) statsForStartMs=ms;
         else if(Math.abs(ms-statsForStartMs)>=120000) resetStreamStats(ms);
+        // this stream's join count binds to the same start (a stored
+        // count from a different stream restarts at zero here)
+        bindStreamJoins(ms);
         // stream summary: bind the accumulator to this stream (a
         // leftover from a stream whose end was never seen is saved
         // silently as that stream's latest summary — no panel)
@@ -3807,6 +3916,7 @@
       // from zero so counts and stay times cover this stream only
       resetStreamStats(ms);
       sumBindToStream(ms);
+      bindStreamJoins(ms);
     }
     announcedStartMs=ms;
   }
@@ -4809,8 +4919,9 @@
   function connect(){
     var ch=parseChannel(channelInput.value);
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
-    if(channel && channel!==ch){ ltBankAll(Date.now()); activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; sumCur=null; ownRoomId=""; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
+    if(channel && channel!==ch){ ltBankAll(Date.now()); activeUsers={}; move10Users={}; sjPending={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; sumCur=null; ownRoomId=""; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); updateMove10Count(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
+    renderStreamJoin();
     syncStreamEmbed(); // point the stream pane (if shown) at this channel
     readAuthInputs();
     var wantAuth = !!(auth.user && auth.token);
@@ -4831,6 +4942,7 @@
     catch(e){ setStatus("err","接続できませんでした"); connectBtn.disabled=false; isAuthed=false; return; }
 
     ws.onopen=function(){
+      wasConnected=true; saveSettings(); // remember for the next launch: closed while connected -> auto-reconnect
       ws.send("CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership");
       ws.send("PASS "+pass);
       ws.send("NICK "+nick);
@@ -4860,7 +4972,8 @@
     }
     stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopStreamElapsed(); stopEventSub();
     if(!silent){
-      manualDisconnect=true; isAuthed=false; clearStreamTitle(); updateAuthUI();
+      manualDisconnect=true; wasConnected=false; saveSettings(); // closed after a manual disconnect -> channel name only next time
+      isAuthed=false; clearStreamTitle(); updateAuthUI();
       setStat("viewer", "—");
       setStat("views", "—");
       setStat("stream", "—");
@@ -5084,6 +5197,7 @@
         if(jk && !joinedAt[jk]) joinedAt[jk]=Date.now();
         if(jk && !ircPresent[jk]) ircPresent[jk]=Date.now();
         if(jk) ltTouch(jk, Date.now());
+        if(jk){ trackMove10(jk); trackStreamJoin(jk); }
         var jdisp=displayNameFor(jk)||jn;
         // name not known yet (never commented): fetch it in the
         // background; the rows relabel themselves when it arrives
@@ -5099,6 +5213,7 @@
         // the stay is over: bank it into the lifetime totals
         if(pk && joinedAt[pk]) ltBankStay(pk, Date.now()-joinedAt[pk]);
         if(pk){ delete joinedAt[pk]; delete ircPresent[pk]; }
+        if(pk) trackMove10(pk);
         var pdisp=displayNameFor(pk)||pn;
         if(pk && !displayNameFor(pk)) ensureDisplayName(pk);
         var prest=" さんが退室しました"+(stayed ? "（滞在時間: "+stayed+"）" : "");
@@ -5110,7 +5225,7 @@
         var ntext=m.params[m.params.length-1]||"";
         if(m.tags["msg-id"]==="msg_banned" || /Login authentication failed/i.test(ntext)){
           addSystem("ログインに失敗しました。ユーザー名とトークン（chat:read / chat:edit の許可）を確認してください。", true);
-          if(isAuthed){ manualDisconnect=true; disconnect(true); isAuthed=false; updateAuthUI(); setStatus("err","ログイン失敗"); }
+          if(isAuthed){ manualDisconnect=true; wasConnected=false; saveSettings(); disconnect(true); isAuthed=false; updateAuthUI(); setStatus("err","ログイン失敗"); }
         } else {
           addSystem(ntext);
         }
@@ -6323,7 +6438,7 @@
      (UI settings, login, first-comment history, custom sound files)
      into one JSON file from the OLD file, then import that file in
      the NEW file — the name no longer matters. */
-  var TRANSFER_KEYS=[SETTINGS_KEY, SETTINGS_STABLE_KEY, LS_KEY, SEEN_KEY, SOUND_DATA_KEY, LIFETIME_KEY];
+  var TRANSFER_KEYS=[SETTINGS_KEY, SETTINGS_STABLE_KEY, LS_KEY, SEEN_KEY, SOUND_DATA_KEY, LIFETIME_KEY, STREAM_JOIN_KEY];
   var transferBtn=$("transferBtn"), transferBodyEl=$("transferBody"),
       transferMsgEl=$("transferMsg"), transferFileEl=$("transferFile");
   function setTransferMsg(text, kind){
@@ -7444,9 +7559,10 @@
     authUserEl.value=gateUser.login;
     authTokenEl.value=gateToken;
     authClientIdEl.value=GATE_CLIENT_ID;
-    setAuthMsg("サブスク確認OK： @"+gateUser.login+" としてログインしました。そのまま自動で接続します。", "ok");
+    setAuthMsg("サブスク確認OK： @"+gateUser.login+" としてログインしました。"+(wasConnected?"そのまま自動で接続します。":""), "ok");
     updateAuthUI();
-    validateToken(true);
+    // auto-reconnect only when the viewer was connected at last close
+    validateToken(wasConnected);
     // first launch after an update: show what changed (once)
     maybeShowUpdateNotes();
   }
@@ -7525,10 +7641,11 @@
     if(saved.token && !/access_token=/i.test(location.hash||"")){
       authTokenEl.value=saved.token;
       // do not pop the login settings overlay open on every page load —
-      // restoration and auto-connection happen silently in the background
-      setAuthMsg("保存済みのログインを復元しました。そのまま自動でチェックとログイン接続を行います。", "ok");
+      // restoration happens silently in the background; the connection
+      // is only re-established when the viewer was connected at close
+      setAuthMsg("保存済みのログインを復元しました。"+(wasConnected?"そのまま自動でチェックとログイン接続を行います。":""), "ok");
       updateAuthUI();
-      validateToken(true);
+      validateToken(wasConnected);
     }
   })();
   // If Twitch redirected back to this page with a token in the URL fragment,
@@ -7549,6 +7666,10 @@
   updateAuthUI();
 
   /* ---------- persist every toolbar / display setting on change ---------- */
+  // and flush whatever is still pending when the page closes, so the
+  // layout and the last connection state are saved at exit as well
+  window.addEventListener("pagehide", flushSettings);
+  window.addEventListener("beforeunload", flushSettings);
   [channelInput, filterInput, ngInput, fontRange].forEach(function(el){
     if(el) el.addEventListener("input", saveSettings);
   });
