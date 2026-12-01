@@ -263,17 +263,22 @@
   /* stream on top / bottom (body.stream-vertical): the stage stacks
      vertically at any width — the same shapes as the narrow-screen
      rules below, with --stream-h once the divider has set a height
-     (by dragging, or the wide-stage default computed in sizeSplit) */
-  body.stream-mode.stream-vertical #streamPane{flex:0 0 auto; width:100%}
-  body.stream-mode.stream-vertical .stream-frame{flex:0 0 auto; aspect-ratio:16/9}
-  body.stream-mode.stream-vertical main{flex:1 1 auto; min-width:0; width:100%}
+     (by dragging, or the wide-stage default computed in sizeSplit).
+     Both panes may SHRINK (flex-shrink 1, min-height 0): sizeSplit
+     clamps the heights to the stage's real height, and this is the
+     safety net so the stream pane can never push the chat out of a
+     short window — the frame gives up height instead and the player
+     letterboxes inside it. */
+  body.stream-mode.stream-vertical #streamPane{flex:0 1 auto; width:100%; min-height:0}
+  body.stream-mode.stream-vertical .stream-frame{flex:0 1 auto; aspect-ratio:16/9; min-height:0}
+  body.stream-mode.stream-vertical main{flex:1 1 auto; min-width:0; min-height:0; width:100%}
   body.stream-mode.stream-vertical #splitDivider{
     flex:0 0 12px; cursor:row-resize; align-items:center;
     border-left:0; border-right:0;
     border-top:1px solid var(--line); border-bottom:1px solid var(--line);
   }
   body.stream-mode.stream-vertical #splitDivider::before{width:auto; height:4px; flex:1; margin:0 12px}
-  body.stream-mode.stream-vertical.split-custom #streamPane{flex:0 0 var(--stream-h,auto)}
+  body.stream-mode.stream-vertical.split-custom #streamPane{flex:0 1 var(--stream-h,auto); min-height:0}
   body.stream-mode.stream-vertical.split-custom .stream-frame{flex:1 1 auto; aspect-ratio:auto; min-height:0}
   @media (max-width:900px){
     body.stream-mode #stage{flex-direction:column}
@@ -1704,8 +1709,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.19";
+  var APP_VERSION="3.20";
   var CHANGELOG={
+    "3.20":{
+      features:[],
+      fixes:["「配信＋コメント」で配信画面を下（コメントを上）にしたとき、小さいウィンドウで配信画面が大きくなりすぎるのを直した。ウィンドウの高さの中でコメントと配信が必ず収まるようになり、配信画面は残りの高さに合わせて縮みます（映像はその枠の中でレターボックス表示）"]
+    },
     "3.19":{
       features:["入退室の表示で、まだコメントしていない人など表示名が分からなかった人も、Twitchから表示名を取得して名前で出すようにした（取れた名前は、既に出ているその人の入退室の行にも反映されます）"],
       fixes:[]
@@ -7106,29 +7115,49 @@
     var dv=$("splitDivider");
     if(splitIsColumn()){
       if(dv) dv.setAttribute("aria-orientation","horizontal");
-      if(streamLayout.ratio==null && splitIsNarrow()){
-        // stacked on a narrow screen: the player keeps its natural
-        // 16:9 height and the chat takes the rest
+      var verticalPos=(streamLayout.pos==="top" || streamLayout.pos==="bottom");
+      if(!verticalPos && streamLayout.ratio==null && splitIsNarrow()){
+        // left / right stacked on a narrow screen keep the old
+        // behaviour: the player keeps its natural 16:9 height and
+        // the chat takes the rest
         document.body.classList.remove("split-custom");
         splitEffRatio=null;
         return;
       }
-      if(streamLayout.ratio==null){
-        // stream on top / bottom of a wide stage: the default height
-        // is the 16:9 height for the stage width, capped at 62% of
-        // the stage height so the chat keeps a usable share
-        document.body.classList.add("split-custom");
-        var defStreamH=Math.round(W*9/16);
-        defStreamH=Math.max(160, Math.min(defStreamH, Math.round(H*0.62), Math.max(160, H-200)));
-        document.body.style.setProperty("--stream-h", defStreamH+"px");
-        splitEffRatio=(H-defStreamH-SPLIT_DIVIDER)/H;
-        if(dv) dv.setAttribute("aria-valuenow", String(Math.round(splitEffRatio*100)));
-        return;
-      }
+      // Stream on top / bottom (any width), or a stacked custom
+      // ratio: the two panes must ALWAYS share the stage's real
+      // height, however short the window is. The stream pane gets
+      // an explicit height (split-custom: the frame fills the pane
+      // and the player letterboxes inside the frame instead of the
+      // frame growing to its natural 16:9 height and pushing the
+      // chat out), and the chat height — a saved ratio included —
+      // is clamped so pane + divider + chat never exceed the
+      // stage. sizeSplit runs on load and on every resize, so a
+      // split chosen on a tall window is re-capped on a short one.
       document.body.classList.add("split-custom");
-      var chatH=Math.round(H*streamLayout.ratio);
-      chatH=Math.max(160, Math.min(Math.max(160, H-140), chatH));
-      document.body.style.setProperty("--stream-h", (H-chatH-SPLIT_DIVIDER)+"px");
+      var avail=Math.max(0, H-SPLIT_DIVIDER);
+      // minimum shares for each pane; on very short stages the
+      // minimums themselves shrink, so the two always fit together
+      var minChat=Math.min(160, Math.max(60, Math.floor(avail*0.3)));
+      var minStream=Math.min(120, Math.max(48, Math.floor(avail*0.25)));
+      if(minChat+minStream>avail){ minChat=Math.floor(avail*0.55); minStream=avail-minChat; }
+      var streamH, chatH;
+      if(streamLayout.ratio!=null){
+        chatH=Math.round(H*streamLayout.ratio);
+        chatH=Math.max(minChat, Math.min(avail-minStream, chatH));
+        streamH=avail-chatH;
+      }else{
+        // default: the 16:9 height for the stage width, capped so
+        // the chat keeps a usable share (62% of the stage height,
+        // and about 200px of chat where the stage allows it) …
+        streamH=Math.round(W*9/16);
+        streamH=Math.max(160, Math.min(streamH, Math.round(H*0.62), Math.max(160, H-200)));
+        // … plus a hard fit cap: never taller than what leaves the
+        // chat its minimum share of THIS stage height
+        streamH=Math.max(minStream, Math.min(avail-minChat, streamH));
+        chatH=avail-streamH;
+      }
+      document.body.style.setProperty("--stream-h", streamH+"px");
       splitEffRatio=chatH/H;
       if(dv) dv.setAttribute("aria-valuenow", String(Math.round(splitEffRatio*100)));
       return;
