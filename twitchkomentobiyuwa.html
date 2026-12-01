@@ -127,6 +127,16 @@
   .dot.on{background:var(--ok); box-shadow:0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent)}
   .dot.busy{background:var(--warn)}
   .dot.err{background:var(--danger)}
+  /* the connection elapsed clock lives up here with the connect
+     controls (it moved out of the stats block, whose slot now shows
+     the stream elapsed instead); styled to sit quietly beside the
+     connection status, and its number keeps the click-to-hide
+     behaviour of the other stat numbers */
+  .conn-time{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); white-space:nowrap}
+  .conn-time b{color:var(--text); font-variant-numeric:tabular-nums}
+  .conn-time b.stat-num{cursor:pointer; border-radius:4px; padding:0 2px}
+  .conn-time b.stat-num:hover{background:var(--panel-2)}
+  .conn-time b.stat-num:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
 
   /* ---------- toolbar ---------- */
   .toolbar{
@@ -151,7 +161,7 @@
   .stat b.stat-num:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
   /* ---------- stats block (numbers only) ---------- */
   /* A full-width block of its own at the end of the toolbar: the
-     numbers （同接 / 視聴回数 / 10分アクティブ / コメント / 接続時間）
+     numbers （同接 / 視聴回数 / 10分アクティブ / コメント / 配信時間）
      never share a line with the settings buttons above them. With a
      bottom 数字バーの位置 in normal mode, the block is moved out of
      the toolbar and docked under the chat instead (.stats-docked,
@@ -739,7 +749,7 @@
   /* and with the pane gone, the chat must give up its split-mode
      column width and fill the stage again */
   body.focus-mode:not(.stream-mode) main{flex:1 1 auto; min-width:0; width:auto}
-  /* Keep the stats (同接 / 10分アクティブ / コメント数 / 接続時間) visible in focus mode as a slim bar.
+  /* Keep the stats (同接 / 10分アクティブ / コメント数 / 配信時間) visible in focus mode as a slim bar.
      Its right padding reserves the shared top-right button dock (below),
      so the stats never slide underneath the 元に戻す button. */
   body.focus-mode .toolbar{
@@ -882,7 +892,7 @@
       </div>
       <p class="gate-err" id="gateBlockedMsg" role="status" aria-live="polite"></p>
     </div>
-    <p class="gate-version" id="gateVersionLabel">WEB版 v3.5</p>
+    <p class="gate-version" id="gateVersionLabel">WEB版 v3.7</p>
   </div>
 </div>
 
@@ -890,7 +900,7 @@
   <div class="brand">
     <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="#9146ff" d="M4.3 1.5 1.8 6.1v15.4h6.1v2.5h2.9l2.4-2.5h3.9L21.9 17V1.5H4.3zm15.6 14.3-2.8 2.9h-5.2l-2.2 2.2v-2.2H5.6V3.9h14.3v11.9zM17 7.1h-1.9v5.4H17V7.1zm-5.1 0H10v5.4h1.9V7.1z"/></svg>
     <h1>Twitchコメントビューワー</h1>
-    <span class="version-tag" id="versionLabel">WEB版 v3.5</span>
+    <span class="version-tag" id="versionLabel">WEB版 v3.6</span>
   </div>
   <div class="connect">
     <div class="channel-wrap">
@@ -904,6 +914,7 @@
   <div class="status" role="status" aria-live="polite">
     <span class="dot" id="statusDot"></span><span id="statusText">未接続</span>
   </div>
+  <span class="conn-time" title="このビューワーがチャットに接続してからの時間です（数字をクリックで隠す／表示もできます）">接続時間 <b id="elapsed" class="stat-num" data-stat="elapsed" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">--:--</b></span>
   <button class="btn" id="themeBtn" type="button" aria-label="テーマ切替">🌙 / ☀️</button>
 </header>
 
@@ -1002,7 +1013,7 @@
     <input type="range" id="fontRange" min="13" max="28" step="1" value="20" aria-label="文字サイズ" />
     <span id="fontVal">20px</span>
   </label>
-  <label title="同接・10分アクティブ・コメント数・接続時間の数字の大きさ">数字
+  <label title="同接・視聴回数・10分アクティブ・コメント数・配信時間の数字の大きさ">数字
     <input type="range" id="statRange" min="12" max="30" step="1" value="20" aria-label="数字の文字サイズ" />
     <span id="statVal">20px</span>
   </label>
@@ -1031,7 +1042,7 @@
       <span class="stat" title="配信中のアーカイブ（過去配信）に付く視聴回数そのものです。Twitch側が集計した数字をそのまま、約60秒ごとに取得して表示します。Twitch側の集計はまとめて更新されるため、数字は階段状に増え、実際の視聴より遅れて反映されます。配信が終わったあとも、アーカイブが再生されるたびに増え続けます。アーカイブ保存がOFFのチャンネルでは表示されません">視聴回数 <b id="viewTotal" class="stat-num" data-stat="views" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">—</b></span>
       <span class="stat" title="直近10分間にコメントした人数（同じ人は1人として数えます。過去コメント分も時刻が10分以内なら含みます）">10分アクティブ <b id="activeCount" class="stat-num" data-stat="active" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0人</b></span>
       <span class="stat">コメント <b id="msgCount" class="stat-num" data-stat="msgs" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">0</b></span>
-      <span class="stat">接続時間 <b id="elapsed" class="stat-num" data-stat="elapsed" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">--:--</b></span>
+      <span class="stat" title="今の配信が始まってからの時間です（配信の開始時刻から計算します。開始時刻は約30秒ごとに取り直すので、接続したあとに配信が始まっても反映されます。オフラインのときは「—」になります）">配信時間 <b id="streamElapsed" class="stat-num" data-stat="stream" role="button" tabindex="0" aria-pressed="false" title="クリックで隠す／表示">—</b></span>
     </div>
   </div>
 </div>
@@ -1316,7 +1327,7 @@
       <p>外国語のコメントは「翻訳（日本語）」をONにすると、日本語訳が原文の下に併記されます。Chromeではブラウザ内蔵の翻訳、それ以外のブラウザやアプリ版では無料の翻訳サービス経由で訳すので、Chromeでなくても使えます。同接などの数字の大きさは「数字」スライダーで、数字バーの位置は「数字バーの位置」で変えられます。</p>
       <p>接続すると過去のコメントも最大30件まで遡って表示します。上部には同接（視聴者数）と視聴回数（配信中のアーカイブに付くTwitch側の集計そのもの。ライブ中から増えていくのが見られます）、直近10分間にコメントした人数も表示します。</p>
       <p>各コメントには、その人がこの配信で何回目のコメントか（回数列）も表示します。その日初めての人と、このチャンネルで初めての人は色とバッジで強調され、それぞれ別の効果音も鳴ります（「🔔 効果音設定」で音の種類や音量、自分の音源ファイルに変更できます）。サブスク・サブギフト・ビッツ・チャンネルポイント引き換え・連続視聴もコメント欄に表示され、それぞれ効果音を設定できます。入退室表示をONにすると、退室時に滞在時間も出ます。</p>
-      <p>入退室だけ見たいときは「入退室を開く」で、画面右のパネルに出せます（ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます）。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・接続時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
+      <p>入退室だけ見たいときは「入退室を開く」で、画面右のパネルに出せます（ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます）。画面が縦に狭いときは「コメントだけ表示」で、接続バーや設定を隠してコメントを縦いっぱいに広げられます。同接・10分アクティブ・コメント数・配信時間の統計はそのまま残ります（「元に戻す」か Esc キーで戻ります。「コメントだけ表示」と「元に戻す」はどちらも同じ右上の定位置に固定されていて、切り替えてもボタンの場所は動きません）。各コメントにはリスナーのプロフィールアイコンも表示され、バッジは正方形ボックスに最大4つまで収まります。</p>
       <p>ツールバーの「🖥 配信＋コメント」を押すと、配信画面（Twitchのプレイヤー）をコメントの横に並べて、本来のTwitchの配信画面のような形で見られます（左が配信画面・右がコメント）。「⇄ 左右入れ替え」を押すと、配信画面とコメントの左右を入れ替えられます。もう一度「🖥 配信＋コメント」を押すと、元のコメントだけの形に戻ります。選んだ並びは保存され、次回開いたときもそのままです。配信画面とコメントの間にある仕切りはドラッグで動かせて、幅の比率を好きに変えられます（比率も保存されます）。初期状態では、配信画面が16:9に収まる比率になっていて、コメント欄は残りの幅いっぱいに広がります（画面が小さいときは、コメント欄の最低幅を優先します）。仕切りをダブルクリックすると、その初期比率に戻ります。画面が狭いときは、配信画面とコメントが上下に並びます（入れ替えると上下も入れ替わります）。</p>
     </div>
     <ul id="chat" aria-live="off"></ul>
@@ -1407,6 +1418,7 @@
   <span>文字サイズ・数字サイズ・チェック・テーマ・列の並びと幅・チャンネル名は自動で保存され、次回開いたときに復元されます。バージョンが上がっても、前のバージョンで保存した設定は引き継がれ、初期設定には戻りません（初期の文字・数字サイズはどちらも20pxです）</span>
   <span>接続先: Twitch チャット（irc-ws.chat.twitch.tv）／過去コメント: recent-messages.robotty.de</span>
   <span>同接は約30秒ごとに更新（Twitchサイト表示の赤い数字と同じ値を取得。視聴の開始・終了が数字に反映されるまで数分かかることがあります）／10分アクティブは直近10分のコメント人数です</span>
+  <span>接続時間（このビューワーが接続してからの時間）は、上の接続ボタンの横・接続状態の隣に表示します／数字の欄の配信時間は、今の配信が始まってからの時間で、配信の開始時刻から計算します（開始時刻は約30秒ごとに取り直すので、接続したあとに始まった配信にも追随します。オフラインのときは「—」です）</span>
   <span>視聴回数は、配信中のアーカイブに付くTwitch側の集計をそのまま表示しています（約60秒ごとに更新）。アーカイブの動画自体は配信開始直後に作られるので、ライブ中から数えられています。ただしTwitch側の集計はまとめて更新されるため、数字は階段状に増えて反映には遅れがあり、配信終了後もアーカイブ視聴で増え続けます／アーカイブ保存がOFFのチャンネルでは「—」になります</span>
   <span>コメント回数は、このビューワーが記録した分（接続時に読み込む過去コメント＋接続中のコメント）の集計です。その人の過去のコメント回数を数える公式APIはTwitchにありません</span>
   <span>チャットに入っている人のコメントが対象です（視聴のみの人は表示されません）</span>
@@ -1420,7 +1432,7 @@
   <span>このWEB版は kiu_yoshida のサブスクライバー限定です。開くたびにTwitchで認証したアカウントのサブスク状態を確認し、確認できない場合は使えません（サブスクが切れた場合は、次に開いたときに確認画面に戻ります）。確認はブラウザ側で行っています</span>
   <span>「🖥 配信＋コメント」を押すと、接続中（または入力中）のチャンネルの配信画面をTwitchの公式プレイヤーでコメントの横に並べて表示します（初期状態は左が配信画面・右がコメントで、「⇄ 左右入れ替え」で左右を入れ替えられます。選んだ並びは保存されます）。2つの間の仕切りはドラッグで動かせて幅の比率を変えられ、比率も保存されます。初期比率は配信画面が16:9に収まる幅（画面が小さいときはコメント欄の幅を優先）で、仕切りをダブルクリックすると初期比率に戻ります。画面が狭いときは上下に並びます。配信画面はTwitchの埋め込みの仕様上、ページを開いている場所（ドメイン）が埋め込み先として許可されている必要があります。ファイルから直接開いた場合は埋め込めないため、案内と「Twitchで開く」リンクが表示されます。プレイヤーはミュートで自動再生されます</span>
   <span>ツールバーの「🔊 読み上げ」をONにすると、新しく届いたコメントを音声で読み上げます。過去コメントや入退室・引き換えなどのイベント行は読みません。長いコメントは切り詰め、読み上げが溜まったら古いものから捨てます。「リスナーごとに声を変える」をONにすると、名前から決まる声で読み分け、同じ人はいつも同じ声になります。読み上げ方法は「ブラウザの声」と「VOICEVOX」から選べます。VOICEVOXを選ぶと、PCで起動している無料のVOICEVOXの声（ずんだもん等）で読み上げます（声のデータはVOICEVOX側のものを使い、このページには含まれません）。話者は読み上げ設定の「話者リストを取得」から選べ、初期値は、あれば ずんだもん（ノーマル）です。ブラウザ版でVOICEVOXにつなぐには、初回だけVOICEVOX側の許可設定が必要です：VOICEVOXを起動したままブラウザで http://127.0.0.1:50021/setting を開き、「Allow Origin」にこのページのアドレス（https://kiuyoshida.github.io）を入れて、CORS Policy Modeは localapps のまま、VOICEVOXを再起動してください。そのあと「話者リストを取得」を押すと話者が選べます（読み上げ設定内の「つながらないときは」にも同じ手順があります）</span>
-  <span id="footerVersion">ブラウザ版 v3.5（WEB公開版）</span>
+  <span id="footerVersion">ブラウザ版 v3.6（WEB公開版）</span>
 </footer>
 
 <button class="btn" id="focusExitBtn" type="button" title="隠していた接続バーや設定を元に戻します">⛶ 元に戻す</button>
@@ -1450,8 +1462,16 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.5";
+  var APP_VERSION="3.7";
   var CHANGELOG={
+    "3.7":{
+      features:[],
+      fixes:["文字入力のないチャンネルポイント引き換えが、再認証しても表示されなかったのを直した（Twitch側で古い通知方式（PubSub）が終了していたため、公式のEventSub方式に切り替えた。あわせて、再認証のときに許可画面が出ず、新しい権限が付かないことがあったのも直した。権限のお願いが出た場合は、もう一度だけ許可をやり直してください）"]
+    },
+    "3.6":{
+      features:["接続時間を、上の「接続する」の所（接続状態の横）に表示するようにした","数字の欄で接続時間があった場所には、配信が始まってからの時間（配信時間）を表示するようにした"],
+      fixes:[]
+    },
     "3.5":{
       features:["広告が流れたとき、コメント欄に「何秒の広告が流れたか」を表示するようにした（自分のチャンネルでログイン中のときだけ。広告の情報はTwitch公式のイベントで受け取ります）"],
       fixes:["広告表示のために権限が1つ増えたので、次に開いたとき再認証（許可のやり直し）をお願いすることがあります"]
@@ -1992,134 +2012,62 @@
       .catch(function(){ /* keep whatever is already known; the poll retries */ })
       .then(finish, finish);
   }
-  /* ---------- channel-point redemptions via PubSub (own channel) ----------
-     IRC chat only carries a redemption when the reward asks for text
-     input. A reward with NO input (a sound alert, say) redeemed by
-     anyone — including the broadcaster themself on their own channel —
-     produces no chat message at all, so an IRC-only viewer cannot show
-     it no matter how the parsing is fixed. Twitch PubSub topic
-     channel-points-channel-v1.<broadcaster id> delivers EVERY
-     redemption for a channel, but listening requires a token belonging
-     to that channel with the channel:read:redemptions scope — in
-     practice the broadcaster, logged in and watching their own
-     channel, which is exactly the case that was reported broken. The
-     event payload carries the reward title and cost directly, so
-     these rows never depend on the reward list. Rows are de-duplicated
-     against the IRC rows via claimRedemption(). For other channels
-     (and anonymous viewing) the IRC sources above still apply. */
-  var pubsubWs=null, pubsubPingTimer=null, pubsubForChannel="", pubsubAuthNoted=false, pubsubRetryTimer=null;
-  function stopRedemptionPubSub(){
-    if(pubsubRetryTimer){ clearTimeout(pubsubRetryTimer); pubsubRetryTimer=null; }
-    if(pubsubPingTimer){ clearInterval(pubsubPingTimer); pubsubPingTimer=null; }
-    if(pubsubWs){ try{ pubsubWs.onclose=null; pubsubWs.close(); }catch(e){} pubsubWs=null; }
-    pubsubForChannel="";
-  }
-  function maybeStartRedemptionPubSub(){
-    if(!isAuthed || !auth.token || !channel) return;
-    if(channel!==auth.user) return; // the points topic only accepts the channel owner's token
-    if(pubsubWs && pubsubForChannel===channel) return;
-    if(!auth.userId){
-      // token not validated yet in this session: validate, then retry
-      validateToken(false).then(function(ok){ if(ok) maybeStartRedemptionPubSub(); });
-      return;
-    }
-    stopRedemptionPubSub();
-    pubsubForChannel=channel;
-    var sock;
-    try{ sock=new WebSocket("wss://pubsub-edge.twitch.tv/v1/pubsub"); }catch(e){ pubsubForChannel=""; return; }
-    pubsubWs=sock;
-    sock.onopen=function(){
-      try{ sock.send(JSON.stringify({ type:"LISTEN", nonce:"cv"+Date.now(), data:{ topics:["channel-points-channel-v1."+auth.userId], auth_token:auth.token } })); }catch(e){}
-      if(pubsubPingTimer) clearInterval(pubsubPingTimer);
-      pubsubPingTimer=setInterval(function(){
-        if(pubsubWs===sock){ try{ sock.send(JSON.stringify({ type:"PING" })); }catch(e){} }
-      }, 240000);
-    };
-    sock.onmessage=function(ev){
-      var j; try{ j=JSON.parse(ev.data); }catch(e){ return; }
-      if(j.type==="RESPONSE"){
-        if(j.error){
-          // usually ERR_BADAUTH: the saved token predates the
-          // channel:read:redemptions scope. Say so once (the IRC path
-          // keeps showing input redemptions meanwhile) and stop.
-          if(!pubsubAuthNoted){
-            pubsubAuthNoted=true;
-            addSystem("文字入力のない引き換えも表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、「① 許可ページを開く」を押してください。許可するとこのページに戻って、自動で再接続します（それまでは、文字入力つきの引き換えだけが表示されます）。", true);
-          }
-          stopRedemptionPubSub();
-        }
-        return;
-      }
-      if(j.type==="RECONNECT"){
-        stopRedemptionPubSub();
-        pubsubRetryTimer=setTimeout(maybeStartRedemptionPubSub, 2000);
-        return;
-      }
-      if(j.type!=="MESSAGE" || !j.data || !j.data.message) return;
-      var msg; try{ msg=JSON.parse(j.data.message); }catch(e){ return; }
-      if(!msg || msg.type!=="reward-redeemed" || !msg.data || !msg.data.redemption) return;
-      var rd=msg.data.redemption;
-      if(rd.status && rd.status!=="UNFULFILLED") return;
-      var rw=rd.reward||{}, usr=rd.user||{};
-      var login=(usr.login||"").toLowerCase();
-      if(!login) return;
-      // the payload knows the title and cost: seed the reward list so
-      // the row (and any later IRC row for this reward) shows them
-      if(rw.id && rw.title) rewardTitles[rw.id]={ title:rw.title, cost:(typeof rw.cost==="number" ? rw.cost : null) };
-      var ts=Date.parse(rd.redeemed_at||""); if(isNaN(ts)) ts=Date.now();
-      trackActive(login, ts);
-      if(claimRedemption(login, rw.id||"", ts)) return; // already shown via IRC
-      showRedemption(usr.display_name||usr.login||login, login, rw.id||"", "", rd.user_input||"", false);
-    };
-    sock.onclose=function(){
-      if(pubsubWs===sock){
-        pubsubWs=null; pubsubForChannel="";
-        if(pubsubPingTimer){ clearInterval(pubsubPingTimer); pubsubPingTimer=null; }
-      }
-    };
-    sock.onerror=function(){ try{ sock.close(); }catch(e){} };
-  }
+  /* Channel-point redemptions with no text input now arrive via the
+     EventSub connection below (see handleRedemptionEvent). The old
+     transport for them — the PubSub channel-points-channel-v1 topic —
+     was decommissioned by Twitch on 2025-04-14, so no LISTEN on it
+     can ever deliver a redemption again: following the re-auth
+     guidance could not fix it, because the transport itself is gone.
+     EventSub's channel.channel_points_custom_reward_redemption.add
+     is the official replacement and shares the ad-break connection. */
 
-  /* ---------- ad breaks via EventSub (own channel) ----------
-     Neither IRC chat nor the redemption PubSub topic carries any
-     signal when a commercial break runs, so the ad rows come from
-     Twitch's official EventSub feed instead: the
-     channel.ad_break.begin notification states the moment the break
-     started and its exact length (duration_seconds), which is
-     precisely what the row shows. Subscribing requires the
-     channel:read:ads scope on a token belonging to the channel owner,
-     so — exactly like the redemption feed above — this only runs
-     while logged in and watching your own channel. The connection is
-     a plain WebSocket to eventsub.wss.twitch.tv: the session_welcome
-     message hands over a session id, and the subscription itself is
-     created with one Helix POST naming that session as the transport.
-     Notifications are de-duplicated by message id (Twitch may
+  /* ---------- own-channel events via EventSub (redemptions + ad breaks) ----------
+     Two kinds of own-channel events never appear in IRC chat, so both
+     come from Twitch's official EventSub feed over ONE shared
+     WebSocket connection:
+       - channel-point redemptions with NO text input
+         (channel.channel_points_custom_reward_redemption.add): IRC
+         only carries a redemption when the reward asks for input, so
+         a no-input redemption produces no chat message at all. The
+         EventSub event carries the redeemer, the reward title and
+         cost, and any typed input directly.
+       - ad breaks (channel.ad_break.begin): the notification states
+         the moment the break started and its exact length
+         (duration_seconds), which is precisely what the row shows.
+     Subscribing requires a token belonging to the channel owner with
+     the channel:read:redemptions / channel:read:ads scopes, so this
+     only runs while logged in and watching your own channel. The
+     connection is a plain WebSocket to eventsub.wss.twitch.tv: the
+     session_welcome message hands over a session id, and each
+     subscription is created with one Helix POST naming that session
+     as the transport. Notifications are de-duplicated (Twitch may
      redeliver), and a keepalive watchdog reconnects a session that
      has gone silent. */
-  var esWs=null, esForChannel="", esAuthNoted=false, esRetryTimer=null,
+  var esWs=null, esForChannel="", esAuthNoted=false, esRedeemAuthNoted=false, esRetryTimer=null,
       esWatchdogTimer=null, esLastMsgAt=0, esKeepaliveSec=10, esUrl="",
-      esSeenAds={}; // message id / started_at key -> ms shown (dedupe)
-  function stopAdEventSub(){
+      esSeenAds={}, // message id / started_at key -> ms shown (dedupe)
+      esSeenRedeems={}; // redemption id -> ms shown (EventSub redelivery dedupe)
+  function stopEventSub(){
     if(esRetryTimer){ clearTimeout(esRetryTimer); esRetryTimer=null; }
     if(esWatchdogTimer){ clearInterval(esWatchdogTimer); esWatchdogTimer=null; }
     if(esWs){ try{ esWs.onclose=null; esWs.close(); }catch(e){} esWs=null; }
     esForChannel=""; esUrl="";
   }
-  function maybeStartAdEventSub(){
+  function maybeStartEventSub(){
     if(!isAuthed || !auth.token || !channel) return;
-    if(channel!==auth.user) return; // the ads topic only accepts the channel owner's token
+    if(channel!==auth.user) return; // both subscriptions only accept the channel owner's token
     if(esWs && esForChannel===channel) return;
     if(!auth.userId){
       // token not validated yet in this session: validate, then retry
-      validateToken(false).then(function(ok){ if(ok) maybeStartAdEventSub(); });
+      validateToken(false).then(function(ok){ if(ok) maybeStartEventSub(); });
       return;
     }
-    var url=esUrl||"wss://eventsub.wss.twitch.tv/ws"; // keep: stopAdEventSub() clears esUrl
-    stopAdEventSub();
+    var url=esUrl||"wss://eventsub.wss.twitch.tv/ws"; // keep: stopEventSub() clears esUrl
+    stopEventSub();
     esForChannel=channel;
-    connectAdEventSub(url);
+    connectEventSub(url);
   }
-  function connectAdEventSub(url){
+  function connectEventSub(url){
     var sock;
     try{ sock=new WebSocket(url); }catch(e){ esForChannel=""; return; }
     esWs=sock; esLastMsgAt=Date.now();
@@ -2139,7 +2087,7 @@
       if(meta.message_type==="session_welcome"){
         var sess=payload.session||{};
         if(typeof sess.keepalive_timeout_seconds==="number" && sess.keepalive_timeout_seconds>0) esKeepaliveSec=sess.keepalive_timeout_seconds;
-        if(sess.id) subscribeAdBreak(sess.id, sock);
+        if(sess.id){ subscribeAdBreak(sess.id, sock); subscribeRedemptions(sess.id, sock); }
         return;
       }
       if(meta.message_type==="session_reconnect"){
@@ -2151,10 +2099,15 @@
         if(ru){ esUrl=ru; try{ sock.close(); }catch(e){} }
         return;
       }
-      if(meta.message_type==="revocation"){ stopAdEventSub(); return; }
+      if(meta.message_type==="revocation"){ stopEventSub(); return; }
       if(meta.message_type!=="notification") return;
-      if(!payload.subscription || payload.subscription.type!=="channel.ad_break.begin") return;
+      if(!payload.subscription) return;
       var evt=payload.event||{};
+      if(payload.subscription.type==="channel.channel_points_custom_reward_redemption.add"){
+        handleRedemptionEvent(evt, meta);
+        return;
+      }
+      if(payload.subscription.type!=="channel.ad_break.begin") return;
       var key=meta.message_id||((evt.started_at||"")+"|"+(evt.duration_seconds||""));
       var now=Date.now();
       for(var k in esSeenAds){ if(now-esSeenAds[k]>10*60*1000) delete esSeenAds[k]; }
@@ -2170,9 +2123,9 @@
       // socket dropped (or a session_reconnect move): reconnect while
       // we are still logged in and watching that same own channel.
       // disconnect() / the IRC close path cancel this via
-      // stopAdEventSub() clearing the retry timer.
+      // stopEventSub() clearing the retry timer.
       if(ch && channel===ch && isAuthed && !manualDisconnect){
-        esRetryTimer=setTimeout(maybeStartAdEventSub, 2000);
+        esRetryTimer=setTimeout(maybeStartEventSub, 2000);
       }
     };
     sock.onerror=function(){ try{ sock.close(); }catch(e){} };
@@ -2190,18 +2143,68 @@
       if(r.status===202 || r.status===409) return; // subscribed (409: one already exists)
       if(r.status===403){
         // the saved token predates the channel:read:ads scope. Say so
-        // once and stop (the rest of the viewer keeps working).
+        // once and leave the connection up (the rest of the viewer
+        // keeps working, and the redemption subscription sharing this
+        // connection may still be fine).
         if(!esAuthNoted){
           esAuthNoted=true;
           addSystem("広告の長さを表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、「① 許可ページを開く」を押してください。許可するとこのページに戻って、自動で再接続します。", true);
         }
-        stopAdEventSub();
         return;
       }
       // any other failure: drop the socket so the retry path starts a
       // fresh session and tries the subscription again
       try{ sock.close(); }catch(e){}
     }).catch(function(){ try{ sock.close(); }catch(e){} });
+  }
+  function subscribeRedemptions(sessionId, sock){
+    fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
+      method:"POST",
+      headers:{ "Client-Id":auth.clientId, "Authorization":"Bearer "+auth.token, "Content-Type":"application/json" },
+      body:JSON.stringify({
+        type:"channel.channel_points_custom_reward_redemption.add", version:"1",
+        condition:{ broadcaster_user_id:auth.userId },
+        transport:{ method:"websocket", session_id:sessionId }
+      })
+    }).then(function(r){
+      if(r.status===202 || r.status===409) return; // subscribed (409: one already exists)
+      if(r.status===403){
+        // the saved token predates the channel:read:redemptions
+        // scope. Say so once (the IRC path keeps showing input
+        // redemptions meanwhile) and leave the connection up: the
+        // ad-break subscription sharing it may still be fine. The
+        // re-auth this message asks for goes through gateStartAuth(),
+        // which passes force_verify=true so Twitch actually shows
+        // the consent screen and grants the new scope.
+        if(!esRedeemAuthNoted){
+          esRedeemAuthNoted=true;
+          addSystem("文字入力のない引き換えも表示するには、権限の追加が必要です。上の「ログイン（任意）」を開いて、「① 許可ページを開く」を押してください。許可するとこのページに戻って、自動で再接続します（それまでは、文字入力つきの引き換えだけが表示されます）。", true);
+        }
+        return;
+      }
+      // any other failure: drop the socket so the retry path starts a
+      // fresh session and tries the subscription again
+      try{ sock.close(); }catch(e){}
+    }).catch(function(){ try{ sock.close(); }catch(e){} });
+  }
+  function handleRedemptionEvent(evt, meta){
+    var login=(evt.user_login||"").toLowerCase();
+    if(!login) return;
+    var rw=evt.reward||{};
+    var ts=Date.parse(evt.redeemed_at||""); if(isNaN(ts)) ts=Date.now();
+    // EventSub delivery is at-least-once: the same redemption (same
+    // redemption id / message id) may be delivered twice — show once.
+    var dedupeKey=evt.id||(meta && meta.message_id)||"";
+    var now=Date.now();
+    for(var k in esSeenRedeems){ if(now-esSeenRedeems[k]>10*60*1000) delete esSeenRedeems[k]; }
+    if(dedupeKey && esSeenRedeems[dedupeKey]) return;
+    if(dedupeKey) esSeenRedeems[dedupeKey]=now;
+    // the payload knows the title and cost: seed the reward list so
+    // the row (and any later IRC row for this reward) shows them
+    if(rw.id && rw.title) rewardTitles[rw.id]={ title:rw.title, cost:(typeof rw.cost==="number" ? rw.cost : null) };
+    trackActive(login, ts);
+    if(claimRedemption(login, rw.id||("es:"+dedupeKey), ts)) return; // already shown via IRC
+    showRedemption(evt.user_name||evt.user_login||login, login, rw.id||"", "", evt.user_input||"", false);
   }
   function showAdBreak(durSec, isAutomatic){
     if(!noticeChk.checked) return; // ad rows follow the 通知 toggle, like subs/raids
@@ -2555,14 +2558,14 @@
        1. an IRC PRIVMSG carrying a custom-reward-id tag — Twitch only
           sends this when the reward asks the viewer for text input;
        2. an IRC USERNOTICE carrying a custom-reward-id tag;
-       3. Twitch PubSub (own channel, see maybeStartRedemptionPubSub) —
+       3. Twitch EventSub (own channel, see handleRedemptionEvent) —
           the ONLY source for redemptions with no text input, because
           Twitch sends no chat message at all for those. That is why a
           no-input reward redeemed by the broadcaster themself never
           appeared: there was no event to drop in the IRC path, the
           event simply never arrived there.
      The same redemption can arrive via two sources (an input reward on
-     the broadcaster's own channel comes via both IRC and PubSub), so
+     the broadcaster's own channel comes via both IRC and EventSub), so
      claimRedemption() lets only the first source within a few seconds
      show the row. */
   var recentRedemptions={}; // "login|rewardId" -> ms when the row was shown
@@ -2584,7 +2587,7 @@
     rli.appendChild(rl);
     // Show WHAT was redeemed and for HOW MANY points: an IRC message
     // only carries the reward ID, so the name and cost come from the
-    // reward list (loadRewardTitles); a PubSub event carries them
+    // reward list (loadRewardTitles); an EventSub event carries them
     // directly and seeds that list first. The span keeps the ID (and
     // the msg-id) so the row can be rewritten once the list arrives or
     // is refreshed. An ID the list does not know yet triggers a
@@ -2685,7 +2688,7 @@
       // purpose: the broadcaster's own redemption, and a redemption
       // whose typed input is empty, are shown exactly like anyone
       // else's. The only skip is a duplicate of the SAME redemption
-      // arriving via PubSub as well (own channel) — first source wins.
+      // arriving via EventSub as well (own channel) — first source wins.
       if(!claimRedemption(loginKey, rewardId||("msg:"+tags["msg-id"]), tsMs)){
         showRedemption(name, loginKey, rewardId, tags["msg-id"]||"", text, !!opts.history);
       }
@@ -2852,16 +2855,62 @@
   }
 
   /* ---------- connection ---------- */
+  // shared "h:mm:ss" / "m:ss" formatting for the two elapsed clocks
+  // (the connection elapsed in the header, the stream elapsed in the
+  // stats block)
+  function fmtElapsedMs(ms){
+    var s=Math.max(0, Math.floor(ms/1000));
+    var mm=Math.floor(s/60), ss=s%60, hh=Math.floor(mm/60);
+    return (hh>0?hh+":":"")+(mm%60<10&&hh>0?"0":"")+(hh>0?mm%60:mm)+":"+(ss<10?"0":"")+ss;
+  }
   function startElapsed(){
     stopElapsed(); connectedAt=Date.now();
     timerId=setInterval(function(){
-      var s=Math.floor((Date.now()-connectedAt)/1000);
-      var mm=Math.floor(s/60), ss=s%60, hh=Math.floor(mm/60);
-      setStat("elapsed", (hh>0?hh+":":"")+(mm%60<10&&hh>0?"0":"")+ (hh>0?mm%60:mm) +":"+(ss<10?"0":"")+ss);
+      setStat("elapsed", fmtElapsedMs(Date.now()-connectedAt));
     },1000);
     setStat("elapsed", "0:00");
   }
   function stopElapsed(){ if(timerId){clearInterval(timerId); timerId=null;} }
+
+  /* ---------- stream elapsed （配信時間） ---------- */
+  // The stats-block slot that used to hold the connection time now
+  // shows how long the current stream has been live: now minus the
+  // stream's start (createdAt), read over the same no-login GraphQL
+  // route as the history cutoff (fetchStreamStartMs, below). The
+  // start time is re-read every ~30 seconds while connected — so a
+  // stream that starts (or restarts) after connecting is picked up —
+  // and a 1-second ticker redraws the counter. Offline, or before
+  // the first answer, the slot shows —.
+  var streamStartMs=null, streamTickTimer=null, streamStartTimer=null;
+  function renderStreamElapsed(){
+    if(streamStartMs==null){ setStat("stream", "—"); return; }
+    setStat("stream", fmtElapsedMs(Date.now()-streamStartMs));
+  }
+  function refreshStreamStart(){
+    if(!channel) return;
+    var forChannel=channel;
+    fetchStreamStartMs(forChannel).then(function(ms){
+      if(forChannel!==channel) return; // channel changed while fetching
+      streamStartMs=ms; // null when the channel is offline
+      renderStreamElapsed();
+    });
+  }
+  function startStreamElapsed(){
+    stopStreamElapsed();
+    refreshStreamStart();
+    renderStreamElapsed();
+    streamTickTimer=setInterval(renderStreamElapsed, 1000);
+    streamStartTimer=setInterval(refreshStreamStart, 30000);
+  }
+  function stopStreamElapsed(){
+    if(streamTickTimer){ clearInterval(streamTickTimer); streamTickTimer=null; }
+    if(streamStartTimer){ clearInterval(streamStartTimer); streamStartTimer=null; }
+    streamStartMs=null;
+    // redraw at once, so a disconnect never leaves the last counted
+    // value frozen in the slot (startStreamElapsed re-renders right
+    // after calling this, so the — only shows while truly stopped)
+    setStat("stream", "—");
+  }
 
   /* ---------- past comments (history) on connect ---------- */
   // Twitch IRC itself sends no history, so recent comments are fetched from
@@ -3126,7 +3175,7 @@
   function connect(){
     var ch=parseChannel(channelInput.value);
     if(!ch){ setStatus("err","チャンネル名を入力してください"); channelInput.focus(); return; }
-    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopRedemptionPubSub(); stopAdEventSub(); setStat("viewer", "—"); setStat("views", "—"); }
+    if(channel && channel!==ch){ activeUsers={}; seenMsgIds={}; commentCounts={}; joinedAt={}; ircPresent={}; userRecords={}; badgeArt={}; badgeArtHelixChannel=""; badgeArtPublicChannel=""; updateActiveCount(); clearStreamTitle(); stopEventSub(); setStat("viewer", "—"); setStat("views", "—"); setStat("stream", "—"); }
     channelInput.value=ch; channel=ch; manualDisconnect=false; saveSettings();
     syncStreamEmbed(); // point the stream pane (if shown) at this channel
     readAuthInputs();
@@ -3159,7 +3208,7 @@
     };
     ws.onerror=function(){ setStatus("err","接続エラーが発生しました"); };
     ws.onclose=function(){
-      ws=null; stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopRedemptionPubSub(); stopAdEventSub(); isAuthed=false; updateAuthUI();
+      ws=null; stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopStreamElapsed(); stopEventSub(); isAuthed=false; updateAuthUI();
       connectBtn.disabled=false;
       if(manualDisconnect){ disconnectBtn.disabled=true; setStatus("","切断しました"); return; }
       disconnectBtn.disabled=false; // cancels the pending auto-reconnect
@@ -3175,11 +3224,12 @@
       try{ ws.onclose=null; ws.close(); }catch(e){}
       ws=null;
     }
-    stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopRedemptionPubSub(); stopAdEventSub();
+    stopElapsed(); stopViewerPolling(); stopViewsPolling(); stopStreamTitlePolling(); stopStreamElapsed(); stopEventSub();
     if(!silent){
       manualDisconnect=true; isAuthed=false; clearStreamTitle(); updateAuthUI();
       setStat("viewer", "—");
       setStat("views", "—");
+      setStat("stream", "—");
       setStatus("","未接続"); connectBtn.disabled=false; disconnectBtn.disabled=true;
       addSystem("切断しました");
     }
@@ -3199,10 +3249,10 @@
         startViewerPolling();
         startViewsPolling();
         startStreamTitlePolling();
+        startStreamElapsed();
         loadBadgeArt();
         loadRewardTitles();
-        maybeStartRedemptionPubSub();
-        maybeStartAdEventSub();
+        maybeStartEventSub();
         break;
       case "PRIVMSG":
         if(paused){ pending.push(m); if(pending.length>500) pending.shift(); }
@@ -3213,7 +3263,7 @@
         // custom-reward-id tag instead of coming as a PRIVMSG. Show it
         // as a redemption row (never as a generic notice, and never
         // dropped for having an empty body); if the same redemption
-        // was already shown via PRIVMSG/PubSub, claimRedemption skips
+        // was already shown via PRIVMSG/EventSub, claimRedemption skips
         // the duplicate.
         if(m.tags["custom-reward-id"]){
           var rdLogin=nickFromPrefix(m.prefix), rdKey=rdLogin.toLowerCase();
@@ -3466,8 +3516,7 @@
         updateAuthUI();
         saveLogin(); // remember for next time (this browser only)
         loadBadgeArt(); // token/Client ID may only have become known now
-        maybeStartRedemptionPubSub(); // own-channel redemption feed may only be startable now
-        maybeStartAdEventSub(); // own-channel ad-break feed likewise
+        maybeStartEventSub(); // own-channel EventSub feeds (redemptions + ad breaks) may only be startable now
         if(autoConnect && !isAuthed) connect();
         return true;
       })
@@ -5474,6 +5523,11 @@
       return Date.now().toString(36)+Math.random().toString(36).slice(2,12);
     }
   }
+  // force_verify=true is load-bearing for scope upgrades: without it,
+  // a user who already authorized this app is redirected straight back
+  // with a token carrying only the previously granted scopes, so a
+  // newly added scope (channel:read:redemptions, channel:read:ads)
+  // could never actually be granted by following the re-auth guidance.
   function gateStartAuth(){
     var state=gateMakeState();
     try{ sessionStorage.setItem(GATE_STATE_KEY, state); }catch(e){}
@@ -5482,6 +5536,7 @@
       +"&client_id="+encodeURIComponent(GATE_CLIENT_ID)
       +"&redirect_uri="+encodeURIComponent(redirect)
       +"&scope="+encodeURIComponent(SCOPES)
+      +"&force_verify=true"
       +"&state="+encodeURIComponent(state));
   }
   // If Twitch just redirected back to this page, consume the fragment
