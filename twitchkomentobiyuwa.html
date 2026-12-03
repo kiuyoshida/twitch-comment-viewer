@@ -1187,7 +1187,7 @@
       <span class="stat">コメント <b id="msgCount" class="stat-num" data-stat="msgs">0</b></span>
       <span class="stat" title="今の配信が始まってからの時間です（配信の開始時刻から計算します。開始時刻は約30秒ごとに取り直すので、接続したあとに配信が始まっても反映されます。オフラインのときは「—」になります）">配信時間 <b id="streamElapsed" class="stat-num" data-stat="stream">—</b></span>
       <span class="stat" title="直近10分以内に入室した人数（同じ人が10分の間に何度入室しても1人として数えます。接続した時点で既にいた人は数えません）">10分入室 <b id="join10Count" class="stat-num" data-stat="join10">0人</b></span>
-      <span class="stat" title="直近10分以内に退室した人数（同じ人が10分の間に何度退室しても1人として数えます）">10分退室 <b id="part10Count" class="stat-num" data-stat="part10">0人</b></span>
+      <span class="stat" title="直近10分以内に退室した人数（同じ人が10分の間に何度退室しても1人として数えます。接続した瞬間にまとめて読み込まれる分は数えません）">10分退室 <b id="part10Count" class="stat-num" data-stat="part10">0人</b></span>
       <span class="stat" title="今の配信が始まってから入室した人数の合計（1人につき、この配信では1回だけ数えます。何度入り直しても増えません。新しい配信が始まると0から。同じ配信の途中なら、再読み込みしても続きます）">この配信の入室 <b id="streamJoinCount" class="stat-num" data-stat="streamJoin">0人</b></span>
       <span class="stat-cfg">
         <button class="stat-cfg-btn" id="statCfgBtn" type="button" aria-expanded="false" aria-controls="statCfgPanel" title="数字バーに表示する項目を選べます（選んだ内容は保存されます）">⚙</button>
@@ -1737,8 +1737,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.24";
+  var APP_VERSION="3.25";
   var CHANGELOG={
+    "3.25":{
+      features:["配信の途中で閉じて開き直しても、同じ配信なら「おつかれまとめ」とエンドロールの集計を引き継いで、そこから続きを数えるようにした（配信中もこまめに保存するので、突然閉じても残ります）"],
+      fixes:["接続した瞬間にまとめて読み込まれる入室・退室を、「10分入室」「10分退室」に数えないようにした（在室の把握や滞在時間は今まで通り。接続後に実際に起きた入退室は今まで通り数えます）","数字バーの表示設定（⚙のON／OFF）が再読み込みで消えないよう、切り替えた瞬間に保存するようにした"]
+    },
     "3.24":{
       features:["数字バーの右端に⚙ボタンを追加した。押すと項目ごとの表示ON／OFFを切り替えられ、OFFにした項目はラベルごとバーから消える（設定は保存されます）。初期表示は同接・10分アクティブ・配信時間のみ。数字をクリックして隠す仕組みは廃止し、このボタンに一本化した"],
       fixes:[]
@@ -1900,6 +1904,17 @@
   var activeUsers={}; // login(lower) -> last comment timestamp (ms), for 10-min active count
   var join10Users={}; // login(lower) -> last JOIN timestamp (ms) actually observed after connecting, for the 10-min join count (same person counted once)
   var part10Users={}; // login(lower) -> last PART timestamp (ms) actually observed after connecting, for the 10-min part count (same person counted once)
+  /* connect-time bulk sync window: right after joining, Twitch sends
+     a JOIN for everyone already in chat (plus the NAMES list), and a
+     matching burst can arrive around it. Those are NOT real joins
+     that happened after connecting, so while Date.now() is before
+     jpSyncUntil the JOIN / PART handlers skip the 10-minute counts
+     above — presence (ircPresent / joinedAt) and stay time still
+     track them exactly as before. The window is armed in ws.onopen
+     with a 20 s cap and ends 1.5 s after the NAMES reply completes
+     (366), so genuine joins right after connecting count again as
+     soon as the initial sync is over. */
+  var jpSyncUntil=0;
   /* this stream's joins: people who JOINed during the current
      stream session, one count per person per stream (rejoining
      never adds). Persisted per channel together with the stream's
@@ -2039,6 +2054,12 @@
     ["stream","配信時間"],["join10","10分入室"],["part10","10分退室"],["streamJoin","この配信の入室"]
   ];
   var statShow={ viewer:true, views:false, active:true, msgs:false, stream:true, join10:false, part10:false, streamJoin:false };
+  /* the ⚙ choices ALSO live in their own storage key, written the
+     moment a checkbox is toggled (not via the debounced settings
+     save) and read back on top of the main settings at load, so the
+     stats-bar display choices can never be lost to a save that did
+     not land or an older settings payload overwriting them */
+  var STATSHOW_KEY="twitchViewerStatShow.v1";
   var STAT_ELS={}; // stat key -> the <b> element
   var STAT_WRAPS={}; // stat key -> the wrapping .stat element (stats bar only)
   function setStat(key, value){
@@ -2076,7 +2097,10 @@
       cb.addEventListener("change", function(){
         statShow[key]=cb.checked;
         applyStatVisibility();
-        saveSettings();
+        // persist immediately (dedicated key + a full settings flush),
+        // so the choice survives any reload or sudden close
+        try{ localStorage.setItem(STATSHOW_KEY, JSON.stringify(statShow)); }catch(e){}
+        flushSettings();
       });
       lab.appendChild(cb);
       lab.appendChild(document.createTextNode(pair[1]));
@@ -2228,6 +2252,7 @@
         });
         try{ localStorage.setItem(SETTINGS_KEY, payload); }catch(e){}
         try{ localStorage.setItem(SETTINGS_STABLE_KEY, payload); }catch(e){}
+        try{ localStorage.setItem(STATSHOW_KEY, JSON.stringify(statShow)); }catch(e){}
       }catch(e){}
   }
   function saveSettings(){
@@ -2344,6 +2369,18 @@
       });
       renderStatCfgChecks();
     }
+    // the dedicated ⚙ key (written the moment a toggle changes) wins
+    // over the main settings payload, so the stats-bar choices are
+    // restored even if the payload is older or lacks them
+    try{
+      var ssj=JSON.parse(localStorage.getItem(STATSHOW_KEY)||"null");
+      if(ssj && typeof ssj==="object"){
+        STAT_ITEMS.forEach(function(pair){
+          if(typeof ssj[pair[0]]==="boolean") statShow[pair[0]]=ssj[pair[0]];
+        });
+        renderStatCfgChecks();
+      }
+    }catch(e){}
     if(s.userBg && typeof s.userBg==="object"){
       for(var uk in s.userBg){
         if(typeof s.userBg[uk]==="string" && s.userBg[uk]) userBgColors[String(uk).toLowerCase()]=s.userBg[uk];
@@ -3087,7 +3124,7 @@
     if(rw.id && rw.title) rewardTitles[rw.id]={ title:rw.title, cost:(typeof rw.cost==="number" ? rw.cost : null) };
     trackActive(login, ts);
     if(claimRedemption(login, rw.id||("es:"+dedupeKey), ts)) return; // already shown via IRC
-    showRedemption(evt.user_name||evt.user_login||login, login, rw.id||"", "", evt.user_input||"", false);
+    showRedemption(evt.user_name||evt.user_login||login, login, rw.id||"", "", evt.user_input||"", false, ts);
   }
   function showAdBreak(durSec, isAutomatic){
     if(!noticeChk.checked) return; // ad rows follow the 通知 toggle, like subs/raids
@@ -3570,12 +3607,15 @@
     recentRedemptions[key]=now;
     return false;
   }
-  function showRedemption(name, loginKey, rewardId, msgId, text, isHistory){
+  function showRedemption(name, loginKey, rewardId, msgId, text, isHistory, tsMs){
     ltRedeem(loginKey); // lifetime totals (user card); duplicates never reach here
     // stream summary: one redemption for this stream (all sources
-    // funnel through here, duplicates never reach here)
+    // funnel through here, duplicates never reach here). A history
+    // redemption at or before a resumed accumulator's watermark was
+    // already counted before the page was closed — skip the tally
+    // (the row itself still shows exactly as before).
     var rAcc=sumEnsure();
-    if(rAcc){ rAcc.redeems++; rAcc.lastTs=Date.now(); sumTouch(); }
+    if(rAcc && !(isHistory && rAcc.restoredThrough && tsMs && tsMs<=rAcc.restoredThrough)){ rAcc.redeems++; rAcc.lastTs=Date.now(); sumTouch(); }
     var rNear=isNearBottom();
     var rli=document.createElement("li"); rli.className="notice redeem";
     rli.dataset.user=loginKey;
@@ -3774,7 +3814,7 @@
       // else's. The only skip is a duplicate of the SAME redemption
       // arriving via EventSub as well (own channel) — first source wins.
       if(!claimRedemption(loginKey, rewardId||("msg:"+tags["msg-id"]), tsMs)){
-        showRedemption(name, loginKey, rewardId, tags["msg-id"]||"", text, !!opts.history);
+        showRedemption(name, loginKey, rewardId, tags["msg-id"]||"", text, !!opts.history, tsMs);
       }
       return;
     }
@@ -4164,6 +4204,13 @@
         bitsBy:(p.bitsBy && typeof p.bitsBy==="object") ? p.bitsBy : {},
         giftsBy:(p.giftsBy && typeof p.giftsBy==="object") ? p.giftsBy : {},
         subsBy:(p.subsBy && typeof p.subsBy==="object") ? p.subsBy : {} };
+      // watermark for the resume: the history re-read on reconnect
+      // hands back this stream's past comments / notices again, and
+      // anything at or before lastTs was already counted before the
+      // page was closed. The accumulate paths skip those, so a
+      // mid-stream reopen continues the tallies instead of counting
+      // the same events twice (see sumAccumulateComment).
+      sumCur.restoredThrough=sumCur.lastTs||0;
     } else {
       sumCur=sumNewAcc(statsForStartMs||streamStartMs||0);
     }
@@ -4184,6 +4231,18 @@
     var store=sumReadStore(SUM_PENDING_KEY);
     if(store[channel]){ delete store[channel]; sumWriteStore(SUM_PENDING_KEY, store); }
   }
+  // write the pending accumulator right now (not via the debounce),
+  // so closing the page mid-stream — even suddenly — never loses the
+  // tallies gathered since the last debounced write
+  function sumFlush(){
+    if(sumSaveTimer){ clearTimeout(sumSaveTimer); sumSaveTimer=null; }
+    if(!sumCur || !channel) return;
+    var store=sumReadStore(SUM_PENDING_KEY);
+    store[channel]=sumCur;
+    sumWriteStore(SUM_PENDING_KEY, store);
+  }
+  window.addEventListener("pagehide", sumFlush);
+  window.addEventListener("beforeunload", sumFlush);
   // bind the accumulator to the stream whose start was just
   // confirmed: a leftover from a different (earlier) stream is
   // finalised silently first; a start-less accumulator adopts this
@@ -4196,6 +4255,13 @@
   }
   function sumAccumulateComment(loginKey, name, firstFlags, bitsAmt, tsMs){
     var acc=sumEnsure(); if(!acc) return;
+    // resumed accumulator: a history item at or before the watermark
+    // was already counted in the previous session — skip it, so the
+    // totals (and the end-roll name lists) continue from where the
+    // viewer left off instead of double counting. Live comments and
+    // anything that happened while the viewer was closed carry newer
+    // timestamps and count as before.
+    if(acc.restoredThrough && tsMs && tsMs<=acc.restoredThrough) return;
     acc.comments++;
     if(tsMs && tsMs>acc.lastTs) acc.lastTs=tsMs;
     var c=acc.counts[loginKey];
@@ -5103,6 +5169,7 @@
 
     ws.onopen=function(){
       wasConnected=true; saveSettings(); // remember for the next launch: closed while connected -> auto-reconnect
+      jpSyncUntil=Date.now()+20000; // arm the bulk-sync window (ends early on the 366 reply — see handleLine)
       ws.send("CAP REQ :twitch.tv/tags twitch.tv/commands twitch.tv/membership");
       ws.send("PASS "+pass);
       ws.send("NICK "+nick);
@@ -5178,10 +5245,12 @@
         if(!claimRedemption(rdKey, m.tags["custom-reward-id"], rdTs)){
           ltRedeem(rdKey);
           var rdAcc=sumEnsure();
-          if(rdAcc){ rdAcc.redeems++; rdAcc.lastTs=rdTs; sumTouch(); }
+          // resumed accumulator: a redemption already counted before
+          // the page was closed is not counted again
+          if(rdAcc && !(rdAcc.restoredThrough && rdTs<=rdAcc.restoredThrough)){ rdAcc.redeems++; rdAcc.lastTs=rdTs; sumTouch(); }
         }
       } else if(!claimRedemption(rdKey, m.tags["custom-reward-id"], rdTs)){
-        showRedemption(rdName, rdKey, m.tags["custom-reward-id"], m.tags["msg-id"]||"", rdText, isHistory);
+        showRedemption(rdName, rdKey, m.tags["custom-reward-id"], m.tags["msg-id"]||"", rdText, isHistory, rdTs);
       }
       return;
     }
@@ -5260,25 +5329,35 @@
     // mystery gift counts once per recipient, like the row says)
     var nAcc=sumEnsure();
     if(nAcc){
-      // end roll: per-user name lists (subscriber names, gifter
-      // totals). The actor is the notice's sender.
-      var actorLogin=nickFromPrefix(m.prefix).toLowerCase();
-      var actorName=m.tags["display-name"]||nickFromPrefix(m.prefix);
-      if(id==="sub"||id==="resub"){ nAcc.subs++; nAcc.lastTs=Date.now(); sumTouch(); }
-      else if(id==="subgift"){ nAcc.gifts++; nAcc.lastTs=Date.now(); sumTouch(); }
-      else if(id==="submysterygift"){
-        var mgc=parseInt(m.tags["msg-param-mass-gift-count"]||"",10);
-        nAcc.gifts+=(mgc>0 ? mgc : 1); nAcc.lastTs=Date.now(); sumTouch();
-      }
-      if(actorLogin){
-        if((id==="sub"||id==="resub") && !nAcc.subsBy[actorLogin]){
-          nAcc.subsBy[actorLogin]={ n:actorName||actorLogin }; sumTouch();
-        } else if(id==="subgift" || id==="submysterygift"){
-          var gb=nAcc.giftsBy[actorLogin];
-          if(!gb) gb=nAcc.giftsBy[actorLogin]={ n:actorName||actorLogin, g:0 };
-          if(actorName) gb.n=actorName;
-          gb.g += (id==="submysterygift" ? (mgc>0 ? mgc : 1) : 1);
-          sumTouch();
+      // resumed accumulator: a history notice at or before the
+      // watermark was already counted before the page was closed —
+      // skip the tallies so a mid-stream reopen continues them
+      // instead of counting the same sub / gift twice. Live notices
+      // (isHistory false) always count.
+      var nTs=parseInt(m.tags["tmi-sent-ts"]||"",10);
+      var nDup = isHistory && nAcc.restoredThrough && !isNaN(nTs) && nTs>0 && nTs<=nAcc.restoredThrough;
+      if(!nDup){
+        // end roll: per-user name lists (subscriber names, gifter
+        // totals). The actor is the notice's sender.
+        var actorLogin=nickFromPrefix(m.prefix).toLowerCase();
+        var actorName=m.tags["display-name"]||nickFromPrefix(m.prefix);
+        var mgc=0;
+        if(id==="sub"||id==="resub"){ nAcc.subs++; nAcc.lastTs=Date.now(); sumTouch(); }
+        else if(id==="subgift"){ nAcc.gifts++; nAcc.lastTs=Date.now(); sumTouch(); }
+        else if(id==="submysterygift"){
+          mgc=parseInt(m.tags["msg-param-mass-gift-count"]||"",10);
+          nAcc.gifts+=(mgc>0 ? mgc : 1); nAcc.lastTs=Date.now(); sumTouch();
+        }
+        if(actorLogin){
+          if((id==="sub"||id==="resub") && !nAcc.subsBy[actorLogin]){
+            nAcc.subsBy[actorLogin]={ n:actorName||actorLogin }; sumTouch();
+          } else if(id==="subgift" || id==="submysterygift"){
+            var gb=nAcc.giftsBy[actorLogin];
+            if(!gb) gb=nAcc.giftsBy[actorLogin]={ n:actorName||actorLogin, g:0 };
+            if(actorName) gb.n=actorName;
+            gb.g += (id==="submysterygift" ? (mgc>0 ? mgc : 1) : 1);
+            sumTouch();
+          }
         }
       }
     }
@@ -5339,6 +5418,13 @@
         }
         break;
       }
+      case "366": {
+        // End of the NAMES reply: the connect-time bulk sync is done,
+        // so the 10-minute join/part counts start counting again
+        // after a short grace period for stragglers.
+        if(jpSyncUntil) jpSyncUntil=Math.min(jpSyncUntil, Date.now()+1500);
+        break;
+      }
       case "353": {
         // NAMES reply right after joining: everyone already in chat.
         // Seed the current-participants list (and stay start) with them.
@@ -5357,7 +5443,9 @@
         if(jk && !joinedAt[jk]) joinedAt[jk]=Date.now();
         if(jk && !ircPresent[jk]) ircPresent[jk]=Date.now();
         if(jk) ltTouch(jk, Date.now());
-        if(jk){ trackJoin10(jk); trackStreamJoin(jk); }
+        // bulk-sync JOINs (people already present at connect) are not
+        // counted in 10分入室；この配信の入室 keeps its existing rule
+        if(jk){ if(Date.now()>=jpSyncUntil) trackJoin10(jk); trackStreamJoin(jk); }
         var jdisp=displayNameFor(jk)||jn;
         // name not known yet (never commented): fetch it in the
         // background; the rows relabel themselves when it arrives
@@ -5373,7 +5461,7 @@
         // the stay is over: bank it into the lifetime totals
         if(pk && joinedAt[pk]) ltBankStay(pk, Date.now()-joinedAt[pk]);
         if(pk){ delete joinedAt[pk]; delete ircPresent[pk]; }
-        if(pk) trackPart10(pk);
+        if(pk && Date.now()>=jpSyncUntil) trackPart10(pk);
         var pdisp=displayNameFor(pk)||pn;
         if(pk && !displayNameFor(pk)) ensureDisplayName(pk);
         var prest=" さんが退室しました"+(stayed ? "（滞在時間: "+stayed+"）" : "");
@@ -6598,7 +6686,7 @@
      (UI settings, login, first-comment history, custom sound files)
      into one JSON file from the OLD file, then import that file in
      the NEW file — the name no longer matters. */
-  var TRANSFER_KEYS=[SETTINGS_KEY, SETTINGS_STABLE_KEY, LS_KEY, SEEN_KEY, SOUND_DATA_KEY, LIFETIME_KEY, STREAM_JOIN_KEY];
+  var TRANSFER_KEYS=[SETTINGS_KEY, SETTINGS_STABLE_KEY, LS_KEY, SEEN_KEY, SOUND_DATA_KEY, LIFETIME_KEY, STREAM_JOIN_KEY, STATSHOW_KEY];
   var transferBtn=$("transferBtn"), transferBodyEl=$("transferBody"),
       transferMsgEl=$("transferMsg"), transferFileEl=$("transferFile");
   function setTransferMsg(text, kind){
