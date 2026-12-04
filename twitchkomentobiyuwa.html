@@ -179,8 +179,13 @@
   .stat-cfg-panel input[type="checkbox"]{width:18px; height:18px; accent-color:var(--accent); flex:none}
   .stat-cfg-note{display:block; font-size:11.5px; color:var(--muted); line-height:1.6; margin-top:6px; white-space:normal; max-width:230px}
   /* second-row dashboard stats: the +/- change vs the previous
-     stream, shown small beside the value (green up / red down) */
-  .stat-delta{font-size:.66em; font-weight:700; margin-left:5px; font-variant-numeric:tabular-nums; white-space:nowrap}
+     stream, shown small on its own line directly under the value
+     (green up / red down / muted gray for ±0 or no delta). The
+     value and its delta are stacked inside .stat-stack so the
+     delta sits under the number, not under the label; an empty
+     delta collapses, leaving the item one line tall. */
+  .stat-stack{display:inline-flex; flex-direction:column; align-items:flex-start; line-height:1.2}
+  .stat-delta{font-size:.7em; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap}
   .stat-delta.up{color:var(--ok)}
   .stat-delta.down{color:var(--danger)}
   /* ---------- stats block (numbers only) ---------- */
@@ -1205,11 +1210,11 @@
       </span>
     </div>
     <div class="stats-row" aria-label="配信ダッシュボード風の数字（2行目）">
-      <span class="stat" title="この配信が始まってからの同接の平均です（同接の取得ごとに、その人数×経過時間で積み上げた時間加重平均。途中で接続した場合は、接続してからの分だけの平均になります）。横の小さい数字は前回の配信の平均との差です">平均視聴数 <b id="avgViewers" class="stat-num" data-stat="avgViewers">—</b><span class="stat-delta" id="avgViewersDelta"></span></span>
+      <span class="stat" title="この配信が始まってからの同接の平均です（同接の取得ごとに、その人数×経過時間で積み上げた時間加重平均。途中で接続した場合は、接続してからの分だけの平均になります）。下の小さい数字は前回の配信の平均との差です">平均視聴数 <span class="stat-stack"><b id="avgViewers" class="stat-num" data-stat="avgViewers">—</b><span class="stat-delta" id="avgViewersDelta"></span></span></span>
       <span class="stat" title="この配信を見た人数の合計（ユニーク視聴者数）です。Twitchが公式APIでも公開データでも出していない数字（配信ダッシュボードでしか見られません）のため、取得できず常に「—」になります">ユニーク視聴数 <b id="uniqueViewers" class="stat-num" data-stat="uniqueViewers">—</b></span>
-      <span class="stat" title="この配信で1回以上コメントした人の人数です（同じ人は1人として数えます。このビューワーが記録したコメントが対象）。横の小さい数字は前回の配信との差です">ユニークチャット参加数 <b id="uniqueChatters" class="stat-num" data-stat="uniqueChatters">—</b><span class="stat-delta" id="uniqueChattersDelta"></span></span>
-      <span class="stat" title="今の配信のアーカイブ（ライブ配信の動画）に付いている視聴回数です（上の「視聴回数」と同じ数字を、こちらは前回の配信のアーカイブ視聴回数との差つきで表示します）。Twitch側の集計はまとめて更新されるため、階段状に増えて遅れて反映されます">ライブ配信視聴者数 <b id="vodViews" class="stat-num" data-stat="vodViews">—</b><span class="stat-delta" id="vodViewsDelta"></span></span>
-      <span class="stat" title="このチャンネルの現在のフォロワー数です（約5分ごとに更新。ログイン時は公式API、取れないときはTwitchの公開データから取得します）。横の小さい数字は、前回の配信が終わった時点のフォロワー数との差です">フォロワー数 <b id="followers" class="stat-num" data-stat="followers">—</b><span class="stat-delta" id="followersDelta"></span></span>
+      <span class="stat" title="この配信で1回以上コメントした人の人数です（同じ人は1人として数えます。このビューワーが記録したコメントが対象）。下の小さい数字は前回の配信との差です">ユニークチャット参加数 <span class="stat-stack"><b id="uniqueChatters" class="stat-num" data-stat="uniqueChatters">—</b><span class="stat-delta" id="uniqueChattersDelta"></span></span></span>
+      <span class="stat" title="今の配信のアーカイブ（ライブ配信の動画）に付いている視聴回数です（上の「視聴回数」と同じ数字を、こちらは前回の配信のアーカイブ視聴回数との差つきで表示します）。Twitch側の集計はまとめて更新されるため、階段状に増えて遅れて反映されます">ライブ配信視聴者数 <span class="stat-stack"><b id="vodViews" class="stat-num" data-stat="vodViews">—</b><span class="stat-delta" id="vodViewsDelta"></span></span></span>
+      <span class="stat" title="このチャンネルの現在のフォロワー数です（約5分ごとに更新。ログイン時は公式API、取れないときはTwitchの公開データから取得します）。下の小さい数字は、前回の配信が終わった時点のフォロワー数との差です">フォロワー数 <span class="stat-stack"><b id="followers" class="stat-num" data-stat="followers">—</b><span class="stat-delta" id="followersDelta"></span></span></span>
     </div>
   </div>
 </div>
@@ -1751,8 +1756,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.26";
+  var APP_VERSION="3.27";
   var CHANGELOG={
+    "3.27":{
+      features:["数字バー2行目の前回配信との差（＋/−）を、数字の横ではなく数字の下に小さく表示するよう変更した（増えたら緑、減ったら赤、±0や差が無いときはグレーで表示）"],
+      fixes:[]
+    },
     "3.26":{
       features:["数字バーに2行目を追加した：平均視聴数（この配信の同接の時間加重平均）・ユニーク視聴数・ユニークチャット参加数（この配信でコメントした人数）・ライブ配信視聴者数（今の配信のアーカイブ視聴回数）・フォロワー数。平均視聴数・ユニークチャット参加数・ライブ配信視聴者数・フォロワー数には、前回の配信との差（＋/−）も小さく表示する。⚙の表示設定に2行目の項目も追加し、初期値は全部ON。おつかれまとめにも新しい数字が残り、次の配信の差の計算に使われる。配信の途中で開き直しても、平均視聴数とユニークチャット参加数は続きから数える"],
       fixes:["ユニーク視聴数だけは、Twitchが公式APIでも公開データでも出していない数字（配信ダッシュボードでしか見られません）のため、取得できず常に「—」表示になる（⚙の設定パネルにもその旨を書いた）"]
