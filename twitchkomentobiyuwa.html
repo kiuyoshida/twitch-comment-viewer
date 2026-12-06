@@ -1143,6 +1143,7 @@
   <label><input type="checkbox" id="autoScrollChk" checked /> 自動スクロール</label>
   <label><input type="checkbox" id="noticeChk" checked /> 通知（サブスク・ギフト・レイド等）</label>
   <label><input type="checkbox" id="joinChk" /> 入退室を表示</label>
+  <label title="自分のチャンネルで配信中、自分の配信の最初のタグが付いた日本語配信の中での自分の順位（総視聴者数・1つ上の視聴者数つき）を15分ごとにコメント欄へ通知します。自分より上の配信者の終了も1分ごとの確認で通知します（初期値はOFF）"><input type="checkbox" id="tagRankChk" /> タグ内順位の通知</label>
   <button class="mini-btn" id="joinPopBtn" type="button" aria-expanded="false" aria-controls="joinPanel" title="入退室だけを画面右のパネルで表示します。ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます（チャット欄のチェックがOFFでも記録されます）">🚪 入退室を開く</button>
   <label title="外国語のコメントを日本語に翻訳して、原文の下に併記します。Chromeではブラウザ内蔵の翻訳を使い、それ以外のブラウザ（アプリ内ブラウザ・Electron版など）では無料の翻訳サービス経由で訳します。その場合、翻訳するコメント文だけが翻訳サービスへ送信されます。キー入力は不要です"><input type="checkbox" id="translateChk" /> 翻訳（日本語）</label>
   <div class="filterbox" title="この文字を含むコメントだけ表示">
@@ -1756,8 +1757,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.27";
+  var APP_VERSION="3.28";
   var CHANGELOG={
+    "3.28":{
+      features:["自分のチャンネルに接続して自分の配信がライブの間、15分ごとに、自分の配信の最初のタグが付いた日本語配信の中での自分の順位をコメント欄に通知行で流すようにした（そのタグの配信全体の総視聴者数と、1つ上の配信者の視聴者数つき）。自分より上にいた配信者が配信を終了したときも、1分ごとの確認でその場で通知行でお知らせします。ツールバーの「タグ内順位の通知」でON／OFFでき、初期値はOFFです"],
+      fixes:[]
+    },
     "3.27":{
       features:["数字バー2行目の前回配信との差（＋/−）を、数字の横ではなく数字の下に小さく表示するよう変更した（増えたら緑、減ったら赤、±0や差が無いときはグレーで表示）"],
       fixes:[]
@@ -2260,13 +2265,14 @@
   function persistSettingsNow(){
       try{
         var g=function(id){ return document.getElementById(id); };
-        var tr=g("translateChk"), sr=g("statRange"), fp=g("focusPosSel");
+        var tr=g("translateChk"), sr=g("statRange"), fp=g("focusPosSel"), tg=g("tagRankChk");
         var payload=JSON.stringify({
           _v:SETTINGS_VERSION,
           channel:(channelInput.value||"").trim(),
           wasConnected:wasConnected,
           autoScroll:autoScrollChk.checked, notice:noticeChk.checked, join:joinChk.checked,
           translate: tr ? !!tr.checked : false,
+          tagRank: tg ? !!tg.checked : false,
           filter:filterInput.value, ng:ngInput.value,
           fontSize:fontRange.value,
           statSize: sr ? sr.value : "20",
@@ -2334,6 +2340,8 @@
       tr.checked=s.translate;
       document.body.classList.toggle("translate-on", s.translate);
     }
+    var tg=g("tagRankChk");
+    if(tg && typeof s.tagRank==="boolean") tg.checked=s.tagRank;
     if(typeof s.filter==="string") filterInput.value=s.filter;
     if(typeof s.ng==="string") ngInput.value=s.ng;
     var fs=parseInt(s.fontSize,10);
@@ -4110,6 +4118,7 @@
   function noteStreamState(ms){
     streamStartMs=ms; // null when the channel is offline
     renderStreamElapsed();
+    tagRankSync(); // tag-rank notices follow the same confirmed live state
     if(announcedForChannel!==channel){ announcedForChannel=channel; announcedStartMs=null; streamBaselineDone=false; statsForStartMs=null; }
     if(!streamBaselineDone){
       streamBaselineDone=true;
@@ -4201,6 +4210,151 @@
     // value frozen in the slot (startStreamElapsed re-renders right
     // after calling this, so the — only shows while truly stopped)
     setStat("stream", "—");
+    tagRankSync(); // the stream state is gone: stop the tag-rank checks too
+  }
+
+  /* ---------- tag rank notices （タグ内順位の通知行） ----------
+     Opt-in via the toolbar's 「タグ内順位の通知」 checkbox (default
+     OFF, saved with the other UI settings like 翻訳）. While it is
+     ON, you are connected to your OWN channel and your stream is
+     live, the viewer posts notice rows about your rank among the
+     Japanese streams carrying the same first tag as your stream:
+       - every 15 minutes (and once when the live state is first
+         confirmed), a full check reads your stream's first tag
+         (Helix /streams?user_id=<you>: tag_ids[0] + tags[0]), then
+         walks every ja stream with that tag (cursor paging, at most
+         20 pages of 100) and posts ONE row with the tag's total
+         viewers, your rank and the viewer count one rank above you;
+       - every minute, a light liveness check asks Helix only about
+         the streamers remembered as above you (user_id lookups, 100
+         ids per request); anyone no longer live gets an "ended"
+         row at once and leaves the set, so nobody is announced
+         twice.
+     End rows come ONLY from the liveness check: a full check runs
+     it first, then posts its rank row, then quietly rebuilds the
+     above-set from the fresh list — someone who merely dropped the
+     tag but is still live leaves the set silently. While the toggle
+     is OFF no Helix request is made for this feature at all, and
+     turning it ON mid-stream starts it at once (first check, then
+     the normal cycles). Any failure (network, 401, empty answer)
+     posts nothing, keeps the remembered set and retries at the
+     next cycle; nothing here throws into the UI or asks for
+     re-authentication. */
+  var tagRankChkEl=$("tagRankChk");
+  var tagRankTimer=null, tagRankAliveTimer=null, tagRankBusy=false;
+  var tagRankAbove=null; // [{id, name}] above you at the last full check; null = no set yet
+  var tagRankAlivePromise=null;
+  function tagRankEligible(){
+    return !!(tagRankChkEl && tagRankChkEl.checked && channel && auth.user && channel===auth.user
+      && auth.userId && auth.clientId && auth.token && streamStartMs!=null);
+  }
+  function tagRankStop(){
+    if(tagRankTimer){ clearInterval(tagRankTimer); tagRankTimer=null; }
+    if(tagRankAliveTimer){ clearInterval(tagRankAliveTimer); tagRankAliveTimer=null; }
+    tagRankAbove=null;
+  }
+  function tagRankSync(){
+    if(tagRankEligible()){
+      if(!tagRankTimer){
+        tagRankAbove=null; // a fresh session's first check announces no endings
+        tagRankFetch();
+        tagRankTimer=setInterval(tagRankFetch, 15*60*1000);
+        tagRankAliveTimer=setInterval(function(){ tagRankAliveCheck(); }, 60*1000);
+      }
+    } else {
+      tagRankStop();
+    }
+  }
+  if(tagRankChkEl) tagRankChkEl.addEventListener("change", function(){
+    saveSettings(); // persist at once, like the other toolbar toggles
+    tagRankSync(); // ON mid-stream starts now; OFF stops everything
+  });
+  function tagRankFetch(){
+    if(tagRankBusy) return;
+    if(!tagRankEligible()){ tagRankStop(); return; }
+    tagRankBusy=true;
+    var myId=String(auth.userId), forChannel=channel;
+    helix("/streams?user_id="+encodeURIComponent(myId)).then(function(j){
+      var s=j.data && j.data[0];
+      if(!s) return null; // Helix says you are not live: nothing to post
+      var tagIds=s.tag_ids||[], tags=s.tags||[];
+      var tagId=tagIds[0], tagName=tags[0];
+      if(!tagId || !tagName) return null; // no tag on the stream: nothing to post
+      return tagRankFetchList(tagId).then(function(all){
+        if(!all || forChannel!==channel || !tagRankEligible()) return;
+        // endings first (via the liveness check), then the rank row;
+        // the above-set is quietly rebuilt inside tagRankReport
+        return tagRankAliveCheck().then(function(){ tagRankReport(tagName, all, myId); });
+      });
+    }).then(function(){
+      tagRankBusy=false;
+    }, function(){
+      // Helix error: keep the last state, retry next cycle, no UI noise
+      tagRankBusy=false;
+    });
+  }
+  function tagRankFetchList(tagId){
+    var all=[], cursor="", pages=0;
+    function next(){
+      var path="/streams?tag_id="+encodeURIComponent(tagId)+"&language=ja&first=100"
+        +(cursor?("&after="+encodeURIComponent(cursor)):"");
+      return helix(path).then(function(j){
+        var data=(j && j.data)||[];
+        for(var i=0;i<data.length;i++) all.push(data[i]);
+        pages++;
+        cursor=(j && j.pagination && j.pagination.cursor)||"";
+        if(cursor && data.length>0 && pages<20) return next();
+        return all;
+      });
+    }
+    return next();
+  }
+  function tagRankAliveCheck(){
+    if(tagRankAlivePromise) return tagRankAlivePromise;
+    if(!tagRankAbove || !tagRankAbove.length || !tagRankEligible()) return Promise.resolve();
+    var snapshot=tagRankAbove.slice();
+    var liveIds={};
+    var chain=Promise.resolve();
+    for(var i=0;i<snapshot.length;i+=100){
+      (function(chunk){
+        chain=chain.then(function(){
+          var qs=chunk.map(function(p){ return "user_id="+encodeURIComponent(p.id); }).join("&");
+          return helix("/streams?"+qs).then(function(j){
+            ((j && j.data)||[]).forEach(function(s){ liveIds[String(s.user_id)]=true; });
+          });
+        });
+      })(snapshot.slice(i, i+100));
+    }
+    tagRankAlivePromise=chain.then(function(){
+      tagRankAlivePromise=null;
+      if(!tagRankAbove) return; // stopped while checking: announce nothing
+      var checked={};
+      snapshot.forEach(function(p){ checked[p.id]=true; });
+      var ended=[], kept=[];
+      tagRankAbove.forEach(function(p){
+        if(checked[p.id] && !liveIds[p.id]) ended.push(p); else kept.push(p);
+      });
+      tagRankAbove=kept;
+      ended.forEach(function(p){ addNotice("🏷", p.name+" さんの配信が終了しました"); });
+    }, function(){
+      // Helix error: announce nothing, keep the set, retry next minute
+      tagRankAlivePromise=null;
+    });
+    return tagRankAlivePromise;
+  }
+  function tagRankReport(tagName, all, myId){
+    var total=0, myIdx=-1, i;
+    for(i=0;i<all.length;i++){
+      total+=(all[i].viewer_count||0);
+      if(myIdx<0 && String(all[i].user_id)===myId) myIdx=i;
+    }
+    if(myIdx<0) return; // you are not in the list: no rank row, set untouched
+    var text="タグ「"+tagName+"」（日本のみ）合計 "+total.toLocaleString("ja-JP")+"人 ・ 自分は"+(myIdx+1)+"番目 ・ "
+      +(myIdx===0 ? "1つ上はいません" : "1つ上は"+(all[myIdx-1].viewer_count||0).toLocaleString("ja-JP")+"人");
+    addNotice("🏷", text);
+    var above=[];
+    for(i=0;i<myIdx;i++) above.push({ id:String(all[i].user_id), name:all[i].user_name||all[i].user_login||"" });
+    tagRankAbove=above;
   }
 
   /* ---------- stream summary （配信おつかれまとめ) ----------
@@ -5870,6 +6024,7 @@
         saveLogin(); // remember for next time (this browser only)
         loadBadgeArt(); // token/Client ID may only have become known now
         reviveEventSubFeeds(); // own-channel EventSub feeds may only be startable now — and feeds stopped by a 401/403 revive on the fresh token, even while the socket is open
+        tagRankSync(); // the own user id may only have become known now
         if(autoConnect && !isAuthed) connect();
         return true;
       })
