@@ -1143,7 +1143,7 @@
   <label><input type="checkbox" id="autoScrollChk" checked /> 自動スクロール</label>
   <label><input type="checkbox" id="noticeChk" checked /> 通知（サブスク・ギフト・レイド等）</label>
   <label><input type="checkbox" id="joinChk" /> 入退室を表示</label>
-  <label title="自分のチャンネルで配信中、自分の配信の最初のタグが付いた日本語配信の中での自分の順位（総視聴者数・1つ上の視聴者数つき）を15分ごとにコメント欄へ通知します。自分より上の配信者の終了も1分ごとの確認で通知します（初期値はOFF）"><input type="checkbox" id="tagRankChk" /> タグ内順位の通知</label>
+  <label title="自分のチャンネルで配信中、自分の配信のゲーム（カテゴリ）で配信している日本語配信の中での自分の順位（総視聴者数・1つ上の視聴者数つき）を15分ごとにコメント欄へ通知します。自分より上の配信者の終了も1分ごとの確認で通知します（初期値はOFF）"><input type="checkbox" id="tagRankChk" /> ゲーム内順位の通知</label>
   <button class="mini-btn" id="joinPopBtn" type="button" aria-expanded="false" aria-controls="joinPanel" title="入退室だけを画面右のパネルで表示します。ブラウザの別ウィンドウは使わないので、ポップアップブロックでも開けます（チャット欄のチェックがOFFでも記録されます）">🚪 入退室を開く</button>
   <label title="外国語のコメントを日本語に翻訳して、原文の下に併記します。Chromeではブラウザ内蔵の翻訳を使い、それ以外のブラウザ（アプリ内ブラウザ・Electron版など）では無料の翻訳サービス経由で訳します。その場合、翻訳するコメント文だけが翻訳サービスへ送信されます。キー入力は不要です"><input type="checkbox" id="translateChk" /> 翻訳（日本語）</label>
   <div class="filterbox" title="この文字を含むコメントだけ表示">
@@ -1757,8 +1757,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.28";
+  var APP_VERSION="3.29";
   var CHANGELOG={
+    "3.29":{
+      features:[],
+      fixes:["順位の通知（旧「タグ内順位の通知」）が15分ごとに来なかったのを直した。原因は、順位の判定に使っていた配信のタグ情報（タグID）をTwitch側がもう返さなくなっていて、毎回「タグなし」と判定されて通知が止まっていたこと。あわせて、判定の基準を配信のゲーム（カテゴリ）に変えた（ゲームは配信に必ず付くものなので、タグを付けていない配信でも通知が来ます）。通知行は「ゲーム「○○」（日本のみ）合計 ○人 ・ 自分は○番目 ・ 1つ上は○人」の形になり、ツールバーのトグル名も「ゲーム内順位の通知」に変わりました（ON／OFFの設定は今まで通り保持されます）。自分より上の配信者の終了を1分ごとに知らせる動作は今まで通りです"]
+    },
     "3.28":{
       features:["自分のチャンネルに接続して自分の配信がライブの間、15分ごとに、自分の配信の最初のタグが付いた日本語配信の中での自分の順位をコメント欄に通知行で流すようにした（そのタグの配信全体の総視聴者数と、1つ上の配信者の視聴者数つき）。自分より上にいた配信者が配信を終了したときも、1分ごとの確認でその場で通知行でお知らせします。ツールバーの「タグ内順位の通知」でON／OFFでき、初期値はOFFです"],
       fixes:[]
@@ -4213,17 +4217,18 @@
     tagRankSync(); // the stream state is gone: stop the tag-rank checks too
   }
 
-  /* ---------- tag rank notices （タグ内順位の通知行） ----------
-     Opt-in via the toolbar's 「タグ内順位の通知」 checkbox (default
+  /* ---------- game rank notices （ゲーム内順位の通知行） ----------
+     Opt-in via the toolbar's 「ゲーム内順位の通知」 checkbox (default
      OFF, saved with the other UI settings like 翻訳）. While it is
      ON, you are connected to your OWN channel and your stream is
      live, the viewer posts notice rows about your rank among the
-     Japanese streams carrying the same first tag as your stream:
+     Japanese streams playing the same game (category) as your
+     stream:
        - every 15 minutes (and once when the live state is first
-         confirmed), a full check reads your stream's first tag
-         (Helix /streams?user_id=<you>: tag_ids[0] + tags[0]), then
-         walks every ja stream with that tag (cursor paging, at most
-         20 pages of 100) and posts ONE row with the tag's total
+         confirmed), a full check reads your stream's game
+         (Helix /streams?user_id=<you>: game_id + game_name), then
+         walks every ja stream in that game (cursor paging, at most
+         20 pages of 100) and posts ONE row with the game's total
          viewers, your rank and the viewer count one rank above you;
        - every minute, a light liveness check asks Helix only about
          the streamers remembered as above you (user_id lookups, 100
@@ -4232,14 +4237,22 @@
          twice.
      End rows come ONLY from the liveness check: a full check runs
      it first, then posts its rank row, then quietly rebuilds the
-     above-set from the fresh list — someone who merely dropped the
-     tag but is still live leaves the set silently. While the toggle
+     above-set from the fresh list — someone who merely switched
+     games but is still live leaves the set silently. While the toggle
      is OFF no Helix request is made for this feature at all, and
      turning it ON mid-stream starts it at once (first check, then
      the normal cycles). Any failure (network, 401, empty answer)
      posts nothing, keeps the remembered set and retries at the
      next cycle; nothing here throws into the UI or asks for
-     re-authentication. */
+     re-authentication.
+     Why the game and not a tag (v3.29): v3.28 keyed the ranking on
+     the stream's first tag via tag_ids[0] + /streams?tag_id=, but
+     Twitch's custom-tags change left tag_ids permanently
+     unpopulated in Helix responses and removed tag filtering from
+     Get Streams, so the check silently bailed out every cycle and
+     no row ever posted. The game/category is the "tag" the feature
+     was reported against (it is always set — you cannot stream
+     without one) and game_id filtering is fully supported. */
   var tagRankChkEl=$("tagRankChk");
   var tagRankTimer=null, tagRankAliveTimer=null, tagRankBusy=false;
   var tagRankAbove=null; // [{id, name}] above you at the last full check; null = no set yet
@@ -4277,14 +4290,13 @@
     helix("/streams?user_id="+encodeURIComponent(myId)).then(function(j){
       var s=j.data && j.data[0];
       if(!s) return null; // Helix says you are not live: nothing to post
-      var tagIds=s.tag_ids||[], tags=s.tags||[];
-      var tagId=tagIds[0], tagName=tags[0];
-      if(!tagId || !tagName) return null; // no tag on the stream: nothing to post
-      return tagRankFetchList(tagId).then(function(all){
+      var gameId=s.game_id, gameName=s.game_name;
+      if(!gameId || !gameName) return null; // no game on the stream: nothing to post
+      return tagRankFetchList(gameId).then(function(all){
         if(!all || forChannel!==channel || !tagRankEligible()) return;
         // endings first (via the liveness check), then the rank row;
         // the above-set is quietly rebuilt inside tagRankReport
-        return tagRankAliveCheck().then(function(){ tagRankReport(tagName, all, myId); });
+        return tagRankAliveCheck().then(function(){ tagRankReport(gameName, all, myId); });
       });
     }).then(function(){
       tagRankBusy=false;
@@ -4293,10 +4305,10 @@
       tagRankBusy=false;
     });
   }
-  function tagRankFetchList(tagId){
+  function tagRankFetchList(gameId){
     var all=[], cursor="", pages=0;
     function next(){
-      var path="/streams?tag_id="+encodeURIComponent(tagId)+"&language=ja&first=100"
+      var path="/streams?game_id="+encodeURIComponent(gameId)+"&language=ja&first=100"
         +(cursor?("&after="+encodeURIComponent(cursor)):"");
       return helix(path).then(function(j){
         var data=(j && j.data)||[];
@@ -4335,23 +4347,23 @@
         if(checked[p.id] && !liveIds[p.id]) ended.push(p); else kept.push(p);
       });
       tagRankAbove=kept;
-      ended.forEach(function(p){ addNotice("🏷", p.name+" さんの配信が終了しました"); });
+      ended.forEach(function(p){ addNotice("🎮", p.name+" さんの配信が終了しました"); });
     }, function(){
       // Helix error: announce nothing, keep the set, retry next minute
       tagRankAlivePromise=null;
     });
     return tagRankAlivePromise;
   }
-  function tagRankReport(tagName, all, myId){
+  function tagRankReport(gameName, all, myId){
     var total=0, myIdx=-1, i;
     for(i=0;i<all.length;i++){
       total+=(all[i].viewer_count||0);
       if(myIdx<0 && String(all[i].user_id)===myId) myIdx=i;
     }
     if(myIdx<0) return; // you are not in the list: no rank row, set untouched
-    var text="タグ「"+tagName+"」（日本のみ）合計 "+total.toLocaleString("ja-JP")+"人 ・ 自分は"+(myIdx+1)+"番目 ・ "
+    var text="ゲーム「"+gameName+"」（日本のみ）合計 "+total.toLocaleString("ja-JP")+"人 ・ 自分は"+(myIdx+1)+"番目 ・ "
       +(myIdx===0 ? "1つ上はいません" : "1つ上は"+(all[myIdx-1].viewer_count||0).toLocaleString("ja-JP")+"人");
-    addNotice("🏷", text);
+    addNotice("🎮", text);
     var above=[];
     for(i=0;i<myIdx;i++) above.push({ id:String(all[i].user_id), name:all[i].user_name||all[i].user_login||"" });
     tagRankAbove=above;
