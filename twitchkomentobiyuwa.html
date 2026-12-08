@@ -643,6 +643,9 @@
   }
   .notice .nlabel{font-weight:800; color:var(--accent); margin-right:6px}
   .notice.redeem{box-shadow:inset 3px 0 0 var(--warn)}
+  /* game-rank notice rows (順位行・終了行) only: same size as a
+     normal comment row, not the slightly smaller notice size */
+  .notice.gamerank{font-size:var(--chat-font)}
   /* a cheer (bits) comment: tinted row plus a bits chip in the body */
   .msg.bits-cheer{background:color-mix(in srgb, var(--accent) 10%, transparent); box-shadow:inset 3px 0 0 var(--accent)}
   .bits-chip{
@@ -1757,8 +1760,12 @@
   // each release. The version the user last saw is kept in
   // SEEN_VERSION_KEY and only written when the panel is closed (or
   // when there is nothing to show), so the panel appears exactly once.
-  var APP_VERSION="3.29";
+  var APP_VERSION="3.30";
   var CHANGELOG={
+    "3.30":{
+      features:["ゲーム内順位の通知行（15分ごとの順位行と、上位の配信者の終了行）を、通常のコメントと同じ文字の大きさで表示するようにした。あわせて順位行に、1つ上の配信者の名前と、その人が配信を始めてからの時間も表示するようにした（例：「1つ上は○○さん ○人（配信○時間○分）」。1位のときは今まで通り「1つ上はいません」）"],
+      fixes:[]
+    },
     "3.29":{
       features:[],
       fixes:["順位の通知（旧「タグ内順位の通知」）が15分ごとに来なかったのを直した。原因は、順位の判定に使っていた配信のタグ情報（タグID）をTwitch側がもう返さなくなっていて、毎回「タグなし」と判定されて通知が止まっていたこと。あわせて、判定の基準を配信のゲーム（カテゴリ）に変えた（ゲームは配信に必ず付くものなので、タグを付けていない配信でも通知が来ます）。通知行は「ゲーム「○○」（日本のみ）合計 ○人 ・ 自分は○番目 ・ 1つ上は○人」の形になり、ツールバーのトグル名も「ゲーム内順位の通知」に変わりました（ON／OFFの設定は今まで通り保持されます）。自分より上の配信者の終了を1分ごとに知らせる動作は今まで通りです"]
@@ -3451,10 +3458,10 @@
     li.appendChild(document.createTextNode(rest||""));
     chatEl.appendChild(li); afterAppend(wasNear);
   }
-  function addNotice(label, text){
+  function addNotice(label, text, extraCls){
     if(!noticeChk.checked) return;
     var wasNear=isNearBottom();
-    var li=document.createElement("li"); li.className="notice";
+    var li=document.createElement("li"); li.className="notice"+(extraCls?(" "+extraCls):"");
     var b=document.createElement("span"); b.className="nlabel"; b.textContent=label;
     li.appendChild(b); li.appendChild(document.createTextNode(text));
     chatEl.appendChild(li); afterAppend(wasNear);
@@ -4252,7 +4259,15 @@
      Get Streams, so the check silently bailed out every cycle and
      no row ever posted. The game/category is the "tag" the feature
      was reported against (it is always set — you cannot stream
-     without one) and game_id filtering is fully supported. */
+     without one) and game_id filtering is fully supported.
+     Size and rank-row text (v3.30): this feature's rows (the rank
+     row and the ended rows) carry the extra "gamerank" class, which
+     sizes them like a normal comment row (var(--chat-font)) instead
+     of the smaller generic notice size; other notice rows are
+     untouched. The rank row also names the streamer one rank above
+     (their user_name) with how long they have been streaming
+     (now − their started_at, "○分" under an hour, else
+     "○時間○分"); at rank 1 it still just says 1つ上はいません. */
   var tagRankChkEl=$("tagRankChk");
   var tagRankTimer=null, tagRankAliveTimer=null, tagRankBusy=false;
   var tagRankAbove=null; // [{id, name}] above you at the last full check; null = no set yet
@@ -4347,12 +4362,22 @@
         if(checked[p.id] && !liveIds[p.id]) ended.push(p); else kept.push(p);
       });
       tagRankAbove=kept;
-      ended.forEach(function(p){ addNotice("🎮", p.name+" さんの配信が終了しました"); });
+      ended.forEach(function(p){ addNotice("🎮", p.name+" さんの配信が終了しました", "gamerank"); });
     }, function(){
       // Helix error: announce nothing, keep the set, retry next minute
       tagRankAlivePromise=null;
     });
     return tagRankAlivePromise;
+  }
+  // how long a stream has been running, from its Helix started_at:
+  // under an hour "○分", otherwise "○時間○分" (no zero padding).
+  // "" when started_at is missing or unparseable (caller omits it).
+  function tagRankDuration(startedAt){
+    var t=Date.parse(startedAt||"");
+    if(isNaN(t)) return "";
+    var mins=Math.max(0, Math.floor((Date.now()-t)/60000));
+    if(mins<60) return mins+"分";
+    return Math.floor(mins/60)+"時間"+(mins%60)+"分";
   }
   function tagRankReport(gameName, all, myId){
     var total=0, myIdx=-1, i;
@@ -4361,9 +4386,18 @@
       if(myIdx<0 && String(all[i].user_id)===myId) myIdx=i;
     }
     if(myIdx<0) return; // you are not in the list: no rank row, set untouched
-    var text="ゲーム「"+gameName+"」（日本のみ）合計 "+total.toLocaleString("ja-JP")+"人 ・ 自分は"+(myIdx+1)+"番目 ・ "
-      +(myIdx===0 ? "1つ上はいません" : "1つ上は"+(all[myIdx-1].viewer_count||0).toLocaleString("ja-JP")+"人");
-    addNotice("🎮", text);
+    var text;
+    if(myIdx===0){
+      text="ゲーム「"+gameName+"」（日本のみ）合計 "+total.toLocaleString("ja-JP")+"人 ・ 自分は1番目 ・ 1つ上はいません";
+    } else {
+      var aboveEntry=all[myIdx-1];
+      var aboveName=aboveEntry.user_name||aboveEntry.user_login||"";
+      var aboveDur=tagRankDuration(aboveEntry.started_at);
+      text="ゲーム「"+gameName+"」（日本のみ）合計 "+total.toLocaleString("ja-JP")+"人 ・ 自分は"+(myIdx+1)+"番目 ・ 1つ上は"
+        +aboveName+"さん "+(aboveEntry.viewer_count||0).toLocaleString("ja-JP")+"人"
+        +(aboveDur?("（配信"+aboveDur+"）"):"");
+    }
+    addNotice("🏷", text, "gamerank");
     var above=[];
     for(i=0;i<myIdx;i++) above.push({ id:String(all[i].user_id), name:all[i].user_name||all[i].user_login||"" });
     tagRankAbove=above;
